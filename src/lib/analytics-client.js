@@ -48,12 +48,16 @@ function flush(keepalive = false) {
   if (queue.length) flush(keepalive);
 }
 
-const snake = (name) => name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").slice(0, 40);
+const GATEWAY_ONLY = new Set(["Page Viewed", "Web Vitals", "Client Error"]);
+
+const snake =(name) => name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").slice(0, 40);
 
 export function track(name, props = {}) {
   if (typeof window === "undefined") return;
   // Also into the site's own GA4 / Meta setup, in its snake_case naming.
-  if (name !== "Page Viewed") siteTrack(snake(name), { ...props, platform: "web" });
+  // Page views, vitals and errors are already sent by components/Analytics.jsx as
+  // page_view, web_vitals and exception; mirroring them would count each twice.
+  if (!GATEWAY_ONLY.has(name)) siteTrack(snake(name), { ...props, platform: "web" });
   queue.push({ name, props, path: window.location.pathname, ts: Date.now() });
   if (queue.length >= 10) flush();
   else if (!timer) timer = setTimeout(() => flush(), 2500);
