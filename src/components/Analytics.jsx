@@ -11,6 +11,20 @@ import { FIREBASE_CONFIG, GA_MEASUREMENT_ID, META_PIXEL_ID } from '@/lib/site';
 const IS_PROD = process.env.NODE_ENV === 'production';
 const SCROLL_MARKS = [25, 50, 75, 90];
 
+// Groups pages for reports: Pages and screens can be split by this custom dimension.
+function sectionOf(path = '/') {
+  if (path === '/') return 'home';
+  if (path.startsWith('/book')) return 'book';
+  if (path.startsWith('/marketplace') || path.startsWith('/cart') || path.startsWith('/shop')) return 'shop';
+  if (path.startsWith('/account') || path.startsWith('/login')) return 'account';
+  if (path.startsWith('/blog')) return 'blog';
+  if (path.startsWith('/tournaments')) return 'tournaments';
+  if (path.startsWith('/gaming-cafe') || path.startsWith('/list-cafe') || path.startsWith('/onboard') || path.startsWith('/tools')) return 'cafe_owner';
+  return 'other';
+}
+
+let lastUrl = '';
+
 // Loads Firebase Analytics (or plain GA4) and the Meta Pixel, sends page views on client-side
 // navigation, and auto-tracks: data-track clicks, outbound/phone/email/WhatsApp links,
 // scroll depth per page, and forms blocked by validation.
@@ -44,7 +58,18 @@ export default function Analytics() {
   });
 
   useEffect(() => {
-    track('page_view', { page_path: pathname, page_location: window.location.href, page_title: document.title });
+    // On client-side navigation Next.js swaps <title> just after the route renders, so
+    // wait a moment or the page view carries the previous page's title.
+    const pv = setTimeout(() => {
+      track('page_view', {
+        page_path: pathname,
+        page_location: window.location.href,
+        page_title: document.title,
+        ...(lastUrl || document.referrer ? { page_referrer: lastUrl || document.referrer } : {}),
+        site_section: sectionOf(pathname),
+      });
+      lastUrl = window.location.href;
+    }, 150);
 
     const seen = new Set();
     const onScroll = () => {
@@ -59,7 +84,10 @@ export default function Analytics() {
       }
     };
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    return () => {
+      clearTimeout(pv);
+      window.removeEventListener('scroll', onScroll);
+    };
   }, [pathname]);
 
   useEffect(() => {

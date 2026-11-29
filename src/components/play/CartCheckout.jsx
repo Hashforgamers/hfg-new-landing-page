@@ -5,6 +5,9 @@ import Link from "next/link";
 import { CheckCircle2, Trash2 } from "lucide-react";
 import { secureCall } from "@/lib/secure/client";
 import { track } from "@/lib/analytics-client";
+import { addPaymentInfo, beginCheckout, productItem, purchase, viewCart } from "@/lib/commerce";
+
+const cartItems = (cart) => (cart?.items || []).map((i) => productItem({ id: i.productId, title: i.title }, { variant: i.variantTitle || undefined, price: i.unitPrice, quantity: i.quantity }));
 import { openRazorpay } from "@/lib/razorpay-client";
 import { useAuth, useRequireLogin } from "./PlayShell";
 import { Button, Empty, Eyebrow, Field, Input, Notice, Panel, SecureBadge, Spinner, Title, buttonClass, inr } from "./ui";
@@ -30,7 +33,10 @@ export default function CartCheckout() {
       const data = await secureCall("store.cart.get");
       setCart(data.cart);
       if (data.cart?.shippingAddress) setAddress((a) => ({ ...a, ...data.cart.shippingAddress }));
-      if (data.cart) track("Cart Viewed", { items: data.cart.items.length });
+      if (data.cart) {
+        track("Cart Viewed", { items: data.cart.items.length });
+        if (data.cart.items.length) viewCart(cartItems(data.cart), data.cart.total);
+      }
     } catch (err) {
       setError(err.message);
     }
@@ -79,6 +85,7 @@ export default function CartCheckout() {
         setTimeout(() => document.getElementById("order-total")?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
       }
       track("Checkout Address Entered", { delivery_payer: data.delivery.payer });
+      beginCheckout(cartItems(data.cart), data.cart?.total, "marketplace");
     } catch (err) {
       setFlowError(err.message);
     } finally {
@@ -102,6 +109,8 @@ export default function CartCheckout() {
     try {
       const { checkout } = await secureCall("store.checkout.pay");
       track("Razorpay Opened", { amount: checkout.amount / 100, flow: "marketplace" });
+      const items = cartItems(cart);
+      addPaymentInfo(items, checkout.amount / 100, "razorpay", "marketplace");
       const payment = await openRazorpay(checkout);
       if (payment.status !== "paid") {
         track("Razorpay Dismissed", { flow: "marketplace" });
@@ -111,6 +120,7 @@ export default function CartCheckout() {
       setBusy("complete");
       const res = await completeWithRetry();
       if (res) {
+        purchase({ transactionId: res.orderId, items, value: checkout.amount / 100, paymentType: "razorpay", flow: "marketplace", currency: cart?.currency });
         setOrder(res);
         setCart(null);
       } else {

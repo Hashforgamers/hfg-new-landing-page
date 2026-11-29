@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Gamepad2, MapPin, Search } from "lucide-react";
 import { track } from "@/lib/analytics-client";
+import { cafeItem, search, selectItem, viewItemList } from "@/lib/commerce";
 import { cafeLocality, cafePath } from "@/lib/verticals";
 import { Chip, Empty, cx, formatTime } from "./ui";
 
@@ -28,13 +29,14 @@ export function OpenBadge({ opens, closes }) {
   );
 }
 
-export function CafeCard({ cafe, priority = false }) {
+export function CafeCard({ cafe, priority = false, onSelect }) {
   const [open, setOpen] = useState(null);
   useEffect(() => setOpen(openNow(cafe)), [cafe]);
   const locality = cafeLocality(cafe);
   return (
     <Link
       href={cafePath(cafe)}
+      onClick={onSelect}
       className="group flex h-full flex-col overflow-hidden rounded-[28px] border border-white/[0.08] bg-[#0e0e12] transition duration-300 hover:-translate-y-0.5 hover:border-white/20"
     >
       <div className="relative aspect-[16/9] overflow-hidden sm:aspect-[16/10] bg-gradient-to-br from-[#2a0838] via-black to-[#3b1a0a]">
@@ -97,6 +99,7 @@ export default function CafeDirectory({ cafes }) {
     if (!tracked.current) {
       tracked.current = true;
       track("Cafe List Viewed", { count: cafes.length });
+      viewItemList("cafes", "Gaming cafes", cafes.map((c, i) => cafeItem(c, { index: i })));
     }
   }, [cafes.length]);
 
@@ -120,7 +123,10 @@ export default function CafeDirectory({ cafes }) {
 
   useEffect(() => {
     if (!query) return undefined;
-    const t = setTimeout(() => track("Cafe Searched", { query_length: query.length, results: visible.length }), 800);
+    const t = setTimeout(() => {
+      track("Cafe Searched", { query_length: query.length, results: visible.length });
+      search(query, "booking", visible.length);
+    }, 800);
     return () => clearTimeout(t);
   }, [query, visible.length]);
 
@@ -161,7 +167,7 @@ export default function CafeDirectory({ cafes }) {
         <ul className="mt-4 grid gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">
           {visible.map((cafe, i) => (
             <li key={cafe.id}>
-              <CafeCard cafe={cafe} priority={i < 4} />
+              <CafeCard cafe={cafe} priority={i < 4} onSelect={() => selectItem("cafes", "Gaming cafes", cafeItem(cafe, { index: i }))} />
             </li>
           ))}
         </ul>

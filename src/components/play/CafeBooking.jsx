@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Car, CheckCircle2, ChevronLeft, ChevronRight, Gamepad2, Glasses, Monitor, Moon, MoonStar, Sun, Sunrise, Sunset } from "lucide-react";
 import { secureCall } from "@/lib/secure/client";
 import { track } from "@/lib/analytics-client";
+import { addPaymentInfo, addToCart, beginCheckout, cafeItem, purchase, viewItem } from "@/lib/commerce";
 import { openRazorpay } from "@/lib/razorpay-client";
 import { useAuth, useRequireLogin } from "./PlayShell";
 import { Button, Chip, Label, Notice, Panel, SecureBadge, Spinner, Title, buttonClass, cx, formatTime, inr } from "./ui";
@@ -116,6 +117,7 @@ export default function CafeBooking({ vendorId, initial = null, cafeUrl = "/book
     try {
       const data = await secureCall("cafes.detail", { vendorId });
       setDetail(data);
+      viewItem(cafeItem({ ...data.cafe, id: vendorId }), "booking");
       restoreDraft(data);
     } catch (err) {
       setError(err.message);
@@ -126,6 +128,7 @@ export default function CafeBooking({ vendorId, initial = null, cafeUrl = "/book
     if (initial) {
       restoreDraft(initial);
       track("Gaming Cafe Viewed", { cafe_id: vendorId });
+      viewItem(cafeItem({ ...initial.cafe, id: vendorId }), "booking");
     } else loadDetail();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -224,6 +227,7 @@ export default function CafeBooking({ vendorId, initial = null, cafeUrl = "/book
       if (prev.includes(slot.id)) return prev.filter((id) => id !== slot.id);
       if (prev.length >= MAX_SLOTS) return prev;
       track("Slot Selected", { cafe_id: vendorId, game_id: consoleSel.gameId, slot_time: slot.start });
+      addToCart(cafeItem({ ...detail?.cafe, id: vendorId }, { console: consoleSel.name, slots: 1, price: slot.price ?? consoleSel.pricePerSlot }), "booking");
       return [...prev, slot.id].sort((a, b) => a - b);
     });
   }
@@ -250,6 +254,14 @@ export default function CafeBooking({ vendorId, initial = null, cafeUrl = "/book
       return;
     }
     setBusy(true);
+    const payType = method.startsWith("pass:") ? "pass" : method;
+    const items = [cafeItem({ ...detail?.cafe, id: vendorId }, { console: consoleSel.name, slots: picked.length, price: picked.length ? (quote?.total || 0) / picked.length : 0 })];
+    beginCheckout(items, quote?.total, "booking");
+    addPaymentInfo(items, quote?.total, payType, "booking");
+    const bought = (res) => {
+      if (!["confirmed", "pending_acceptance", "needs_attention"].includes(res?.status)) return;
+      purchase({ transactionId: `booking_${res.bookingIds?.[0] || res.paymentId || Date.now()}`, items, value: res.total ?? quote?.total, paymentType: payType, flow: "booking" });
+    };
     const summary = {
       console: consoleSel.name,
       date,
@@ -268,6 +280,7 @@ export default function CafeBooking({ vendorId, initial = null, cafeUrl = "/book
         ...(method.startsWith("pass:") ? { userPassId: Number(method.slice(5)) } : {}),
       });
       if (created.status !== "payment_required") {
+        bought(created);
         setBooked(summary);
         setResult(created);
         return;
@@ -284,6 +297,7 @@ export default function CafeBooking({ vendorId, initial = null, cafeUrl = "/book
         intent: created.intent,
         razorpay: { paymentId: payment.paymentId, orderId: payment.orderId, signature: payment.signature },
       });
+      bought({ total: created.total, ...confirmed });
       setBooked(summary);
       setResult(confirmed);
     } catch (err) {

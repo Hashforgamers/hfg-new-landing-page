@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Check, ChevronLeft, ChevronRight, Link2, Mail, Maximize2, Minus, Plus, Share2, ShoppingBag, Star, Truck, X, Zap } from "lucide-react";
 import { secureCall } from "@/lib/secure/client";
 import { track } from "@/lib/analytics-client";
+import { addToCart, productItem, viewItem } from "@/lib/commerce";
 import { useAuth, useRequireLogin } from "./PlayShell";
 import { Button, Notice, SecureBadge, cx, inr } from "./ui";
 
@@ -425,6 +426,7 @@ export function ProductView({ product, crumbs = null }) {
 
   useEffect(() => {
     track("Product Viewed", { product_id: product.id, vendor_id: product.vendorId, price: product.price });
+    viewItem(productItem(product), "marketplace");
   }, [product.id, product.vendorId, product.price]);
 
   useEffect(() => setQty((q) => Math.min(q, maxQty)), [maxQty]);
@@ -475,6 +477,8 @@ export function ProductView({ product, crumbs = null }) {
     try {
       await secureCall("store.cart.add", { variantId, quantity });
       track("Product Added", { product_id: product.id, variant_id: variantId, quantity, price: current?.price });
+      const v = variants.find((x) => x.id === variantId);
+      addToCart(productItem(product, { variant: v?.title || undefined, price: v?.price ?? current?.price, quantity }), "marketplace");
       if (goToCart) router.push("/marketplace/cart");
       else setNotice({ tone: "success", text: "Added to your cart." });
     } catch (err) {

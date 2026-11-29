@@ -5,6 +5,7 @@ import { Globe2, Store, Ticket } from "lucide-react";
 import { secureCall } from "@/lib/secure/client";
 import { openRazorpay } from "@/lib/razorpay-client";
 import { track } from "@/lib/analytics-client";
+import { beginCheckout, passItem, purchase } from "@/lib/commerce";
 import { Button, Notice, cx, inr } from "./ui";
 
 /*
@@ -21,6 +22,8 @@ export function usePassBuy(onBought, source) {
     setMessage(null);
     setBusy(`${pass.id}:${method}`);
     track("Pass Buy Clicked", { pass_id: pass.id, scope: pass.scope, price: pass.price, payment_method: method, source });
+    beginCheckout([passItem(pass)], pass.price, "pass");
+    let paymentRef = "";
     try {
       const res = await secureCall("passes.buy", { passId: pass.id, method });
       if (res.status === "payment_required") {
@@ -31,6 +34,7 @@ export function usePassBuy(onBought, source) {
           setMessage({ tone: "warn", text: "Payment was cancelled. You weren't charged." });
           return;
         }
+        paymentRef = payment.paymentId || "";
         const done = await secureCall("passes.confirmPayment", { intent: res.intent, razorpay: { paymentId: payment.paymentId, orderId: payment.orderId, signature: payment.signature } });
         if (done.status === "needs_attention") {
           setMessage({ tone: "warn", text: done.message });
@@ -39,6 +43,7 @@ export function usePassBuy(onBought, source) {
         }
       }
       track("Pass Purchased", { pass_id: pass.id, scope: pass.scope, payment_method: method, source });
+      purchase({ transactionId: `pass_${paymentRef || `${pass.id}_${Date.now()}`}`, items: [passItem(pass)], value: pass.price, paymentType: method, flow: "pass" });
       setMessage({ tone: "success", text: `${pass.name} is active. Pick it under "Pay with" when you book.` });
       onBought?.();
     } catch (err) {

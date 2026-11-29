@@ -52,6 +52,35 @@ export function track(name, params = {}) {
   }
 }
 
+// GA4 recommended e-commerce events (see lib/commerce.js) and the Meta standard event
+// each one maps to, so ad platforms see real views, carts, checkouts and purchases.
+const META_STANDARD = {
+  view_item: 'ViewContent',
+  add_to_cart: 'AddToCart',
+  begin_checkout: 'InitiateCheckout',
+  add_payment_info: 'AddPaymentInfo',
+  purchase: 'Purchase',
+  search: 'Search',
+  sign_up: 'CompleteRegistration',
+};
+
+export function trackCommerce(name, params = {}) {
+  if (typeof window === 'undefined') return;
+  try {
+    sendGa(name, { ...params, platform: 'web' });
+    const meta = META_STANDARD[name];
+    if (!meta) return;
+    const items = params.items || [];
+    window.fbq?.('track', meta, {
+      ...(params.value !== undefined ? { value: params.value, currency: params.currency || 'INR' } : {}),
+      ...(items.length ? { content_ids: items.map((i) => i.item_id), content_type: 'product', num_items: items.reduce((n, i) => n + (i.quantity || 1), 0) } : {}),
+      ...(params.search_term ? { search_string: params.search_term } : {}),
+    }, params.transaction_id ? { eventID: `${name}_${params.transaction_id}` } : undefined);
+  } catch {
+    // Analytics must never break the page.
+  }
+}
+
 // Reads data-track="event_name" plus any data-track-<param>="value" attributes.
 export function trackFromElement(el) {
   const name = el?.dataset?.track;

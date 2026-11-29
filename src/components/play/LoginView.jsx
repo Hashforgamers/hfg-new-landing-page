@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { secureCall } from "@/lib/secure/client";
 import { track } from "@/lib/analytics-client";
+import { login, signUp } from "@/lib/commerce";
 import { SITE_LOGO } from "@/lib/site";
 import {
   completeRedirectSignIn,
@@ -112,6 +113,7 @@ export default function LoginView() {
     if (result.status === "signed_in") {
       setUser(result.user);
       track("Login Successful", { method });
+      login(method);
       router.replace(next);
       return;
     }
@@ -173,6 +175,7 @@ export default function LoginView() {
       });
       setUser(result.user);
       track("Signup Completed", { method: identity.method });
+      signUp(identity.method);
       router.replace(next);
     } catch (err) {
       setError(err.message);

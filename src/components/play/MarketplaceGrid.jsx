@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, Search, ShoppingBag, SlidersHorizontal, Star, X } from "lucide-react";
 import { track } from "@/lib/analytics-client";
+import { productItem, viewItemList } from "@/lib/commerce";
 import { productPath } from "@/lib/verticals";
 import { Button, Empty, cx, inr } from "./ui";
 
@@ -143,6 +144,7 @@ export default function MarketplaceGrid({ products }) {
     if (!tracked.current) {
       tracked.current = true;
       track("Store Viewed", { count: products.length });
+      viewItemList("marketplace", "Hash Marketplace", products.map((p, i) => productItem(p, { index: i })));
     }
     try {
       const c = new URLSearchParams(window.location.search).get("category");
