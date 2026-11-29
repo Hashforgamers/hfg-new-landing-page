@@ -17,11 +17,18 @@ function csp(nonce) {
     "style-src": ["'self'", "'unsafe-inline'"],
     "img-src": ["'self'", "data:", "blob:", "https:"],
     "font-src": ["'self'", "data:"],
+    // GA4 (Firebase Analytics) and Meta Pixel send hits here; without these, booking and shop pages report nothing.
     "connect-src": [
       "'self'",
       "https://*.googleapis.com",
       "https://www.google.com",
       "https://*.razorpay.com",
+      "https://*.google-analytics.com",
+      "https://*.analytics.google.com",
+      "https://*.googletagmanager.com",
+      "https://*.g.doubleclick.net",
+      "https://www.facebook.com",
+      "https://connect.facebook.net",
       ...(isProd ? [] : ["ws:", "http://localhost:*"]),
     ],
     "frame-src": [
@@ -30,12 +37,13 @@ function csp(nonce) {
       "https://www.google.com",
       "https://recaptcha.google.com",
       "https://apis.google.com",
+      "https://www.facebook.com",
     ],
     "media-src": ["'self'"],
     "worker-src": ["'self'", "blob:"],
     "object-src": ["'none'"],
     "base-uri": ["'self'"],
-    "form-action": ["'self'"],
+    "form-action": ["'self'", "https://www.facebook.com"],
     "frame-ancestors": ["'none'"],
   };
   const text = Object.entries(directives)
