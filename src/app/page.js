@@ -542,6 +542,31 @@ function CafeDashboardTour() {
             registers and more on the floor.
           </p>
         </Reveal>
+        <Reveal delay={0.2}>
+          <div className="mt-8 flex flex-wrap items-center gap-4">
+            <a
+              href="https://demo.hashforgamers.com"
+              target="_blank"
+              rel="noopener"
+              className="inline-flex items-center gap-2 rounded-full bg-[#ff3d8b] px-6 py-3 text-sm font-semibold uppercase tracking-wide text-white transition hover:bg-[#ff5c9f] focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            >
+              Try the dashboard demo
+              <span aria-hidden="true">→</span>
+            </a>
+            <a
+              href="https://hash-ps-tv.vercel.app"
+              target="_blank"
+              rel="noopener"
+              className="inline-flex items-center gap-2 rounded-full border border-white/30 px-6 py-3 text-sm font-semibold uppercase tracking-wide text-white transition hover:border-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            >
+              PS TV software demo
+            </a>
+          </div>
+          <p className="mt-3 max-w-2xl text-sm text-white/60">
+            No sign-up. The demo opens a sample cafe with owner PIN <strong className="text-white">0000</strong>; staff
+            PINs are the ones you create yourself. Nothing you change is saved.
+          </p>
+        </Reveal>
         <WipeReveal className="mt-14" delay={0.1}>
           <CafeDashboard screens={DASHBOARD_SCREENS} />
         </WipeReveal>
