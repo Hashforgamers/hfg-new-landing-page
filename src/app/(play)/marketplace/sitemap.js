@@ -10,13 +10,21 @@ export default async function sitemap() {
   try {
     products = await loadProducts();
   } catch {}
-  const now = new Date();
+  // lastmod is the product's real update time. Stamping every URL with "now"
+  // on each request teaches Google to ignore the field, so new listings are
+  // not picked out for a fresh crawl.
+  const stamp = (p) => {
+    const d = p.updatedAt ? new Date(p.updatedAt) : null;
+    return d && !Number.isNaN(d.getTime()) ? d : undefined;
+  };
+  const times = products.map(stamp).filter(Boolean);
+  const newest = times.length ? new Date(Math.max(...times.map((d) => d.getTime()))) : undefined;
   return [
-    { url: `${SITE_URL}/marketplace`, lastModified: now, changeFrequency: "daily", priority: 0.8 },
+    { url: `${SITE_URL}/marketplace`, ...(newest ? { lastModified: newest } : {}), changeFrequency: "daily", priority: 0.8 },
     ...products.map((p) => ({
       url: `${SITE_URL}${productPath(p)}`,
-      lastModified: now,
-      changeFrequency: "daily",
+      ...(stamp(p) ? { lastModified: stamp(p) } : {}),
+      changeFrequency: "weekly",
       priority: 0.7,
       ...(p.thumbnail ? { images: [p.thumbnail] } : {}),
     })),
