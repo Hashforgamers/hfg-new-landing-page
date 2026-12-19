@@ -127,6 +127,8 @@ export function productCard(p) {
     categoryId: category?.id || "",
     colors: colors.slice(0, 8),
     variantCount: (p.variants || []).length || 1,
+    // For sitemap lastmod; empty when the catalogue row has no timestamps.
+    updatedAt: p.updated_at || p.created_at || "",
   };
 }
 

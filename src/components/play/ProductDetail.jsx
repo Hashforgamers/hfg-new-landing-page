@@ -495,8 +495,10 @@ export function ProductView({ product, crumbs = null }) {
   const [allSpecs, setAllSpecs] = useState(false);
   const [allPoints, setAllPoints] = useState(false);
   const allBullets = bullets(product.description);
-  const points = allPoints ? allBullets : allBullets.slice(0, 6);
-  const keySpecs = allSpecs ? product.specs || [] : (product.specs || []).slice(0, 6);
+  // Every spec and point is in the HTML so search engines can read them; the
+  // ones past the first six are only hidden until "See all" is pressed.
+  const points = allBullets;
+  const keySpecs = product.specs || [];
   const service = product.kind === "service";
 
   const buyBox = (
@@ -614,8 +616,8 @@ export function ProductView({ product, crumbs = null }) {
           <div>
             <h2 className="text-lg font-semibold tracking-tight text-white">Product details</h2>
             <dl className="mt-3 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-6 gap-y-2.5 text-[15px]">
-              {keySpecs.map((row) => (
-                <div key={row.label} className="contents">
+              {keySpecs.map((row, i) => (
+                <div key={row.label} className={allSpecs || i < 6 ? "contents" : "hidden"}>
                   <dt className="font-medium text-white/80">{row.label}</dt>
                   <dd className="text-white/60">{row.value}</dd>
                 </div>
@@ -633,8 +635,8 @@ export function ProductView({ product, crumbs = null }) {
           <div className={cx(keySpecs.length > 0 && "mt-8 border-t border-white/[0.08] pt-6")}>
             <h2 className="text-lg font-semibold tracking-tight text-white">About this item</h2>
             <ul className="mt-3 space-y-2.5 text-[15px] leading-7 text-white/65">
-              {points.map((p) => (
-                <li key={p} className="flex gap-3">
+              {points.map((p, i) => (
+                <li key={p} className={cx("flex gap-3", !allPoints && i >= 6 && "hidden")}>
                   <span className="mt-[11px] h-1.5 w-1.5 shrink-0 rounded-full bg-white/35" aria-hidden />
                   <span>{p}</span>
                 </li>
