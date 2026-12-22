@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/SiteLink";
 import { CheckCircle2, Trash2 } from "lucide-react";
 import { secureCall } from "@/lib/secure/client";
 import { track } from "@/lib/analytics-client";

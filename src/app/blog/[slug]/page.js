@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/SiteLink";
 import { notFound } from "next/navigation";
 import AppShell from "@/components/AppShell";
 import { FadeUp } from "@/components/landing/HeroParallax";

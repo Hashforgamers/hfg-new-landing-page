@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/SiteLink";
 import AppShell from "@/components/AppShell";
 import JsonLd from "@/components/JsonLd";
 import FaqSection from "@/components/landing/FaqSection";

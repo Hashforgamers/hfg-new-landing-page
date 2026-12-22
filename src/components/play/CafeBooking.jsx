@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/SiteLink";
 import { Car, CheckCircle2, ChevronLeft, ChevronRight, Gamepad2, Glasses, Monitor, Moon, MoonStar, Sun, Sunrise, Sunset } from "lucide-react";
 import { secureCall } from "@/lib/secure/client";
 import { track } from "@/lib/analytics-client";

@@ -17,6 +17,15 @@ const nextConfig = {
     // The "coming soon" shop page is now the live Hash Marketplace.
     return [{ source: '/shop', destination: '/marketplace', permanent: true }];
   },
+  async headers() {
+    // Files in public/ are otherwise re-checked with the CDN on every page view.
+    // Names aren't hashed, so a replaced file can take up to a day to show.
+    const headers = [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }];
+    return [
+      { source: '/apple-icon.png', headers },
+      { source: '/:dir(images|videos)/:path*', headers },
+    ];
+  },
   images: {
     localPatterns: [
       {

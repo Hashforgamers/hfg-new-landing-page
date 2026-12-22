@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import Link from 'next/link';
+import Link from '@/components/SiteLink';
 import { Instagram, Twitter, Linkedin, Youtube } from 'lucide-react';
 import { SITE_DOWNLOAD_URL, SITE_ONBOARD_URL } from '@/lib/site';
 
