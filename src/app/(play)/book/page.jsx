@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/SiteLink";
 import JsonLd from "@/components/JsonLd";
 import CafeDirectory from "@/components/play/CafeDirectory";
 import { Container, CrossSell, FaqList, breadcrumbsLd, faqLd } from "@/components/play/parts";

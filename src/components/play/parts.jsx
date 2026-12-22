@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/SiteLink";
 
 // Server-safe layout pieces for the Book and Marketplace verticals.
 

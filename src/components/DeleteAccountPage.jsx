@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/SiteLink";
 import { AlertTriangle, CheckCircle2, Trash2 } from "lucide-react";
 import { track } from "@/lib/analytics";
 

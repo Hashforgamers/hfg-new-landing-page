@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/SiteLink";
 import { secureCall } from "@/lib/secure/client";
 import { useAuth, useRequireLogin } from "./PlayShell";
 import { Button, Eyebrow, Field, Input, Notice, Panel, SecureBadge, Spinner, Title, inr } from "./ui";

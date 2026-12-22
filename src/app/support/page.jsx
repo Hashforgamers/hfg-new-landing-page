@@ -1,6 +1,6 @@
 import AppShell from "@/components/AppShell";
 import NavBar from "@/components/landing/NavBar";
-import Link from "next/link";
+import Link from "@/components/SiteLink";
 import {
   Swords,
   Headphones,

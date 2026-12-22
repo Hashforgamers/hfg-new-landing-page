@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
-import Link from 'next/link';
+import Link from '@/components/SiteLink';
 import { ChevronDown, Menu, Repeat2, X } from 'lucide-react';
 import { PATH_LABEL, PATH_NAV, setPath } from '@/lib/paths';
 import usePath from '@/components/landing/usePath';

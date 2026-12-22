@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/SiteLink";
 import { CalendarDays, ChevronDown, Coins, Gamepad2, LogOut, Navigation, Package, Plus, Receipt, RotateCcw, Ticket, Wallet } from "lucide-react";
 import { secureCall } from "@/lib/secure/client";
 import { openRazorpay } from "@/lib/razorpay-client";

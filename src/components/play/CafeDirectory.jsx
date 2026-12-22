@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/SiteLink";
 import { Gamepad2, MapPin, Search } from "lucide-react";
 import { track } from "@/lib/analytics-client";
 import { cafeItem, search, selectItem, viewItemList } from "@/lib/commerce";

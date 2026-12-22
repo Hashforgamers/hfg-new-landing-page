@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/SiteLink";
 import AppShell from "@/components/AppShell";
 import NavBar from "@/components/landing/NavBar";
 import PageHero from "@/components/landing/PageHero";

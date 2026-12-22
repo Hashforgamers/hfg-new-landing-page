@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/SiteLink";
 import { useRouter } from "next/navigation";
 import { Check, ChevronLeft, ChevronRight, Link2, Mail, Maximize2, Minus, Plus, Share2, ShoppingBag, Star, Truck, X, Zap } from "lucide-react";
 import { secureCall } from "@/lib/secure/client";

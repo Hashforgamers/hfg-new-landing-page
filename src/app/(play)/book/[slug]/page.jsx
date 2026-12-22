@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/SiteLink";
 import { notFound, permanentRedirect } from "next/navigation";
 import { Armchair, Bath, Check, Clock, Coffee, CreditCard, Gamepad2, MapPin, Navigation, ParkingCircle, Snowflake, Volume2, Wallet, Wifi } from "lucide-react";
 import CafeGallery from "@/components/play/CafeGallery";

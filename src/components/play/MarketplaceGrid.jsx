@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/SiteLink";
 import { Check, Search, ShoppingBag, SlidersHorizontal, Star, X } from "lucide-react";
 import { track } from "@/lib/analytics-client";
 import { productItem, viewItemList } from "@/lib/commerce";

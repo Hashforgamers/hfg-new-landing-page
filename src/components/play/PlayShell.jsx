@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/SiteLink";
 import { usePathname, useRouter } from "next/navigation";
 import { useReportWebVitals } from "next/web-vitals";
 import { ShoppingBag, User } from "lucide-react";
