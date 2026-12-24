@@ -82,6 +82,7 @@ export const config = {
     "/book/:path*",
     "/marketplace",
     "/marketplace/:path*",
+    "/cup/:path*",
     "/account",
     "/account/:path*",
     "/api/secure/:path*",

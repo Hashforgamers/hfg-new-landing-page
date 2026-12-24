@@ -33,6 +33,8 @@ export const SERVER_ONLY_EVENTS = new Set([
   "Checkout Started",
   "Store Account Created",
   "API Error",
+  "Tournament Entered",
+  "Tournament Team Joined",
 ]);
 
 /** Any "Title Case" event name from the browser, except the server-only ones. */

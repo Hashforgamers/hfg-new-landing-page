@@ -11,7 +11,9 @@ import Parallax from "@/components/landing/Parallax";
 import Reveal from "@/components/landing/Reveal";
 import ScrollProgress from "@/components/landing/ScrollProgress";
 import StoreButtons from "@/components/landing/StoreButtons";
+import TournamentCard from "@/components/play/TournamentCard";
 import { GAMES } from "@/lib/landing";
+import { listTournaments } from "@/lib/server/tournaments";
 import { breadcrumbLd, buildPageMetadata } from "@/lib/site";
 
 export const metadata = buildPageMetadata({
@@ -21,6 +23,9 @@ export const metadata = buildPageMetadata({
   path: "/tournaments",
   keywords: ["esports tournaments India", "esports tournament app", "online gaming tournaments in India", "gaming tournament app", "BGMI tournament app", "Free Fire tournament app", "Valorant tournament India", "free entry tournament", "free entry tournaments India", "esports tournament today", "online tournament today", "gaming tournament near me", "tournament app to earn rewards"],
 });
+
+// The cafe list below refreshes itself; the rest of the page is static.
+export const revalidate = 120;
 
 const STEPS = [
   { title: "Pick a tournament", body: "Browse upcoming and live tournaments in the Compete tab, filtered by game." },
@@ -56,7 +61,7 @@ const FAQS = [
   },
   {
     q: "Is there a gaming tournament near me?",
-    a: "Gaming cafes on Hash host tournaments at their venues as well as online events. Check the Compete tab for events in your city, or book a PC or console at a gaming cafe near you to practise.",
+    a: "Gaming cafes on Hash host tournaments at their venues as well as online events. Cafe tournaments with open entries are listed on this page, and you can enter from here. You can also book a PC or console at a gaming cafe near you to practise.",
   },
   {
     q: "Can I earn by streaming tournaments?",
@@ -68,7 +73,10 @@ const FAQS = [
   },
 ];
 
-export default function TournamentsPage() {
+export default async function TournamentsPage() {
+  const cups = await listTournaments();
+  const next = cups.filter((t) => t.phase !== "completed");
+  const finished = cups.filter((t) => t.phase === "completed").slice(0, 4);
   return (
     <AppShell>
       <JsonLd data={breadcrumbLd("Esports Tournaments", "/tournaments")} />
@@ -94,6 +102,23 @@ export default function TournamentsPage() {
           </div>
         }
       />
+      {cups.length > 0 && (
+        <section id="cafe-tournaments" className="bg-black px-4 py-20 sm:px-8" aria-labelledby="t-cafes-title">
+          <div className="mx-auto max-w-[1500px]">
+            <h2 id="t-cafes-title" className="font-display text-5xl uppercase leading-none text-white sm:text-7xl">At gaming cafes</h2>
+            <p className="mt-4 max-w-2xl text-base leading-7 text-white/70">Hosted by cafes on Hash. Enter here, play at the cafe and follow the bracket on your phone.</p>
+            {next.length > 0 ? (
+              <ul className="font-body mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{next.map((t) => <li key={t.id}><TournamentCard t={t} /></li>)}</ul>
+            ) : <p className="mt-10 text-base text-white/70">No cafe tournament is open right now. New ones show here as cafes publish them.</p>}
+            {finished.length > 0 && (
+              <>
+                <h3 className="mt-14 text-xl font-semibold text-white">Latest results</h3>
+                <ul className="font-body mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{finished.map((t) => <li key={t.id}><TournamentCard t={t} /></li>)}</ul>
+              </>
+            )}
+          </div>
+        </section>
+      )}
       <InfoCards id="tournament-steps" title="How it works" items={STEPS} />
 
       <section className="bg-black px-4 py-24 sm:px-8" aria-labelledby="t-games-title">
