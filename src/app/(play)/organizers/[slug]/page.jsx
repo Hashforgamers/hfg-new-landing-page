@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import JsonLd from "@/components/JsonLd";
 import TournamentCard from "@/components/play/TournamentCard";
 import { Breadcrumbs, Container, breadcrumbsLd } from "@/components/play/parts";
-import { Empty, buttonClass } from "@/components/play/ui";
+import { Empty } from "@/components/play/ui";
 import { listTournaments, loadOrganizer } from "@/lib/server/tournaments";
 import { SITE_URL, buildPageMetadata } from "@/lib/site";
 import { gameName, isOrganizerSlug, organizerPath, when } from "@/lib/tournaments";
@@ -69,7 +69,7 @@ export default async function OrganizerPage({ params }) {
         </div>
         {o.about && <p className="mt-6 max-w-2xl whitespace-pre-line text-[15px] leading-7 text-white/75">{o.about}</p>}
         {o.games.length > 0 && <p className="mt-3 text-sm text-white/55">Hosts {o.games.map(gameName).join(", ")}</p>}
-        {links.length > 0 && <div className="mt-5 flex flex-wrap gap-2">{links.map(([key, label]) => <a key={key} href={o.links[key]} target="_blank" rel="noopener noreferrer nofollow" className={buttonClass({ variant: "ghost", size: "sm" })}>{label}</a>)}</div>}
+        {links.length > 0 && <div className="mt-5 flex flex-wrap gap-2">{links.map(([key, label]) => <a key={key} href={o.links[key]} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex h-9 items-center rounded-full border border-white/15 px-4 text-sm font-semibold text-white transition hover:bg-white/10">{label}</a>)}</div>}
 
         <dl className="mt-8 grid grid-cols-2 overflow-hidden rounded-[24px] border border-white/[0.08] bg-[#0e0e12] sm:grid-cols-4">
           {[["Tournaments finished", record.finished], ["Running or open now", record.running], ["Prizes paid", record.won ? `${record.paid} of ${record.won}` : "None yet"], ["Confirmed by winners", record.won ? `${record.confirmed} of ${record.won}` : "None yet"]].map(([name, value], i) => (

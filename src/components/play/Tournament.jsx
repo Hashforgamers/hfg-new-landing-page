@@ -95,7 +95,7 @@ export default function Tournament({ initial, cafe }) {
             {[
               [CalendarDays, "Starts", when(t.startAt)],
               [Banknote, "Entry", entryText(t)],
-              [Swords, "Format", `${t.points ? "Points table" : "Knockout"}, ${t.solo ? "solo" : `${t.teamSize} v ${t.teamSize}`}`],
+              [Swords, "Format", `${t.points ? "Points table" : "Knockout"}, ${t.solo ? "solo" : t.organized && t.points ? `teams of ${t.teamSize}` : `${t.teamSize} v ${t.teamSize}`}`],
               [Users, t.solo ? "Players" : "Teams", t.places ? `${t.entries} of ${t.places}` : String(t.entries)],
             ].map(([Icon, name, value], i) => (
               <div key={name} className={cx("p-4 sm:p-5", i % 2 && "border-l border-white/[0.08]", i > 1 && "border-t border-white/[0.08] sm:border-t-0", i === 2 && "sm:border-l")}>
@@ -380,6 +380,7 @@ function MyEntry({ t, entry, act, busy }) {
   const line = over ? (result ? `You finished ${place(result)}.` : "Thanks for playing.")
     : lost ? "You are out of the knockout. Good game."
     : upcoming ? (rival ? `Your next match is against ${rival}.` : "You are through. Your next opponent is not decided yet.")
+    : t.matches.some((m) => m.winner === entry.teamId) ? `You won your last match. ${t.cafe} publishes the results soon.`
     : entry.waiting ? `${t.cafe} is checking your entry. This page tells you when you are in.`
     : t.organized && entry.due > 0 ? `Pay ${inr(entry.due)} to ${t.cafe}. They confirm your place when they have it.`
     : t.stages?.length ? (playsIn(t.stages[t.stages.length - 1], entry.teamId) ? (entry.rooms.some((r) => !r.finished) ? "Your matches are below." : "You are in the draw. Your next matches appear here.")

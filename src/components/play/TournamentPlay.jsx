@@ -28,7 +28,7 @@ function Room({ room, waiting }) {
 export function RoomsPanel({ entry }) {
   if (!entry.rooms.length) return null;
   const open = entry.rooms.filter((r) => !r.finished), done = entry.rooms.filter((r) => r.finished);
-  const name = (r) => [r.stage, r.group, `match ${r.number}`].filter(Boolean).join(", ");
+  const name = (r) => [r.group && r.stage === "Groups" ? "" : r.stage, r.group, `match ${r.number}`].filter(Boolean).join(", ");
   return (
     <section className="mt-5 border-t border-white/[0.08] pt-4" aria-label="Your matches">
       <h3 className="text-sm font-medium text-white/60">Your matches</h3>
