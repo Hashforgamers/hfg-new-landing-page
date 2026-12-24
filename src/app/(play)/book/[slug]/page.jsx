@@ -8,9 +8,11 @@ import JsonLd from "@/components/JsonLd";
 import { withQuery } from "@/lib/verticals";
 import CafeBooking from "@/components/play/CafeBooking";
 import CafePasses from "@/components/play/CafePasses";
+import TournamentCard from "@/components/play/TournamentCard";
 import { CafeCard } from "@/components/play/CafeDirectory";
 import { Breadcrumbs, Container, CrossSell, FaqList, SectionHeading, breadcrumbsLd, faqLd } from "@/components/play/parts";
 import { loadCafeDetail, loadCafes } from "@/lib/server/ops/booking";
+import { listTournaments } from "@/lib/server/tournaments";
 import { SITE_LOGO, SITE_NAME, SITE_URL, buildPageMetadata } from "@/lib/site";
 import { BOOK, cafeIdFromSlug, cafeLocality, cafePath } from "@/lib/verticals";
 
@@ -79,6 +81,10 @@ export default async function CafePage({ params, searchParams }) {
 
   const locality = cafeLocality(cafe);
   const range = priceRange(consoles);
+  // Live and coming up first; the latest finished one only when there is nothing else.
+  const cups = await listTournaments({ cafeId: cafe.id, limit: 10 });
+  const nextCups = cups.filter((t) => t.phase !== "completed");
+  const tournaments = nextCups.length ? nextCups.slice(0, 4) : cups.slice(0, 1);
   let nearby = [];
   try {
     nearby = (await loadCafes()).filter((c) => c.id !== cafe.id && c.state && c.state === cafe.state).slice(0, 4);
@@ -221,6 +227,15 @@ export default async function CafePage({ params, searchParams }) {
                 ))}
               </dl>
             </section>
+
+            {tournaments.length > 0 && (
+              <section aria-labelledby="tournaments-title">
+                <h2 id="tournaments-title" className="text-xl font-semibold tracking-tight text-white">Tournaments here</h2>
+                <ul className="mt-4 grid gap-4 sm:grid-cols-2">
+                  {tournaments.map((t) => <li key={t.id}><TournamentCard t={t} cafe={false} /></li>)}
+                </ul>
+              </section>
+            )}
 
             <CafePasses vendorId={cafe.id} cafeName={cafe.name} />
 

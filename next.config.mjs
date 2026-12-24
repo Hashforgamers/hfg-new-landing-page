@@ -15,7 +15,19 @@ const nextConfig = {
   },
   async redirects() {
     // The "coming soon" shop page is now the live Hash Marketplace.
-    return [{ source: '/shop', destination: '/marketplace', permanent: true }];
+    return [
+      { source: '/shop', destination: '/marketplace', permanent: true },
+      // Cafe tournaments live at /cup/<id>. The Hash app shares /tournaments/<id>?team_id=... and
+      // /team/join?event_id=...&team_id=...; these open them in a browser. Temporary (307), because the
+      // app may take these paths over once it shows cafe tournaments.
+      { source: '/tournaments/:id([0-9a-f]{8}-[0-9a-f-]{27})', destination: '/cup/:id', permanent: false },
+      {
+        source: '/team/join',
+        has: [{ type: 'query', key: 'event_id', value: '(?<event>[0-9a-fA-F-]{36})' }],
+        destination: '/cup/:event',
+        permanent: false,
+      },
+    ];
   },
   async headers() {
     // Files in public/ are otherwise re-checked with the CDN on every page view.

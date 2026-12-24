@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "@/components/SiteLink";
-import { CalendarDays, ChevronDown, Coins, Gamepad2, LogOut, Navigation, Package, Plus, Receipt, RotateCcw, Ticket, Wallet } from "lucide-react";
+import { CalendarDays, ChevronDown, Coins, Gamepad2, LogOut, Navigation, Package, Plus, Receipt, RotateCcw, Ticket, Trophy, Wallet } from "lucide-react";
 import { secureCall } from "@/lib/secure/client";
 import { openRazorpay } from "@/lib/razorpay-client";
 import { track } from "@/lib/analytics-client";
+import { cupPath, gameName, when } from "@/lib/tournaments";
 import { useAuth, useRequireLogin } from "./PlayShell";
 import { Button, Empty, Notice, Panel, SecureBadge, Spinner, cx, formatTime, inr } from "./ui";
 import { PassCatalog } from "./PassShop";
@@ -14,6 +15,7 @@ import InviteFriends from "./InviteFriends";
 
 const TABS = [
   { id: "bookings", label: "Bookings", icon: CalendarDays },
+  { id: "tournaments", label: "Tournaments", icon: Trophy },
   { id: "passes", label: "Passes", icon: Ticket },
   { id: "wallet", label: "Wallet", icon: Wallet },
   { id: "orders", label: "Orders", icon: Package },
@@ -49,6 +51,34 @@ function Thumb({ src, className = "" }) {
         </span>
       )}
     </div>
+  );
+}
+
+/* ------------------------------------------------------------- tournaments */
+
+function TournamentsTab({ cups, failed }) {
+  if (!cups) return failed ? null : <Spinner label="Loading tournaments" />;
+  if (!cups.length) return <Empty title="No tournaments yet"><Link href="/tournaments" className="underline">See what cafes are hosting</Link></Empty>;
+  const status = (t) =>
+    t.canceled ? { label: "Canceled", tone: "danger" }
+      : t.status === "canceled" ? { label: "Taken out", tone: "muted" }
+        : t.phase === "completed" ? { label: "Finished", tone: "muted" }
+          : t.due > 0 ? { label: `Pay ${inr(t.due)} at the cafe`, tone: "warn" }
+            : { label: t.checkedIn ? "Checked in" : t.phase === "live" ? "Live now" : "You are in", tone: "success" };
+  return (
+    <ul className="space-y-3">
+      {cups.map((t) => (
+        <li key={t.id}>
+          <Link href={cupPath(t.id)} className="flex flex-wrap items-center justify-between gap-3 rounded-[22px] border border-white/[0.08] bg-[#0e0e12] p-4 transition hover:border-white/20 sm:p-5">
+            <span className="min-w-0">
+              <span className="block truncate text-[16px] font-semibold text-white">{t.title}</span>
+              <span className="mt-0.5 block text-[13px] text-white/50">{[when(t.startAt), gameName(t.game), t.cafe, t.team].join(" · ")}</span>
+            </span>
+            <StatusBadge status={status(t)} />
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -492,6 +522,7 @@ export default function AccountView() {
   const [bookings, setBookings] = useState(null);
   const [orders, setOrders] = useState(null);
   const [wallet, setWallet] = useState(null);
+  const [cups, setCups] = useState(null);
   const [passes, setPasses] = useState(null);
   const [catalog, setCatalog] = useState(null);
   const [error, setError] = useState("");
@@ -536,8 +567,9 @@ export default function AccountView() {
   useEffect(() => {
     if (!user) return;
     if (tab === "orders" && orders === null) secureCall("store.orders").then((d) => setOrders(d.orders)).catch((err) => setError(err.message));
+    if (tab === "tournaments" && cups === null) secureCall("tournament.mine").then((d) => setCups(d.tournaments)).catch((err) => setError(err.message));
     if (tab === "passes" && catalog === null) loadPassCatalog();
-  }, [tab, user, orders, catalog, loadPassCatalog]);
+  }, [tab, user, orders, cups, catalog, loadPassCatalog]);
 
   if (!ready || !user) return <Spinner label="Loading account" />;
 
@@ -626,6 +658,7 @@ export default function AccountView() {
             }}
           />
         )}
+        {tab === "tournaments" && <TournamentsTab cups={cups} failed={Boolean(error)} />}
         {tab === "orders" && <OrdersTab orders={orders} />}
       </div>
     </div>
