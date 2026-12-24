@@ -90,6 +90,9 @@ async function customerToken(ctx) {
   return token;
 }
 
+// Highest quantity per cart line. Matches the marketplace's largest minimum order quantity.
+const MAX_QTY = 1000;
+
 /* -------------------------------------------------------- shaping */
 const https = (u) => typeof u === "string" && u.startsWith("https://");
 const money = (n) => (Number.isFinite(Number(n)) && Number(n) > 0 ? Number(n) : 0);
@@ -120,6 +123,8 @@ export function productCard(p) {
     price,
     mrp,
     available: Number(p.available || 0),
+    // Smallest quantity one order can hold, all variants together. 1 = no minimum.
+    minQty: Math.max(1, Number(p.min_order_qty) || 1),
     thumbnail: https(p.thumbnail) ? p.thumbnail : https(p.gallery?.[0]?.url) ? p.gallery[0].url : "",
     rating: p.rating_summary ? { average: Number(p.rating_summary.average || 0), count: Number(p.rating_summary.count || 0) } : null,
     offer: p.offer || p.card_offer || null,
@@ -130,6 +135,19 @@ export function productCard(p) {
     // For sitemap lastmod; empty when the catalogue row has no timestamps.
     updatedAt: p.updated_at || p.created_at || "",
   };
+}
+
+/**
+ * The cart, with each item's minimum order quantity. The marketplace backend enforces the
+ * minimum when payment starts; this only lets the page say so earlier, so a failed
+ * catalogue read never blocks the cart.
+ */
+async function cartWithMinimums(cart, requestId) {
+  const view = cartView(cart);
+  if (!view?.items.length) return view;
+  const catalog = await loadCatalog(requestId).catch(() => []);
+  const min = new Map(catalog.map((p) => [p.product_id, Math.max(1, Number(p.min_order_qty) || 1)]));
+  return { ...view, items: view.items.map((i) => ({ ...i, minQty: min.get(i.productId) || 1 })) };
 }
 
 function cartView(cart) {
@@ -469,7 +487,7 @@ export const storeOps = {
     auth: "user",
     limit: { perIp: 90 },
     async run(ctx) {
-      return { cart: cartView(await loadCart(ctx)) };
+      return { cart: await cartWithMinimums(await loadCart(ctx), ctx.requestId) };
     },
   },
 
@@ -478,7 +496,7 @@ export const storeOps = {
     limit: { perIp: 40, perUser: 30 },
     async run(ctx, args) {
       const variantId = v.str(args.variantId, "variantId", { max: 60, pattern: /^variant_[A-Za-z0-9]+$/ });
-      const quantity = v.int(args.quantity ?? 1, "quantity", { max: 10 });
+      const quantity = v.int(args.quantity ?? 1, "quantity", { max: MAX_QTY });
       const config = await storeConfig(ctx.requestId);
       let cart = await loadCart(ctx);
       try {
@@ -500,7 +518,7 @@ export const storeOps = {
         throw error;
       }
       ctx.track("Product Added", { variant_id: variantId, quantity });
-      return { cart: cartView(cart) };
+      return { cart: await cartWithMinimums(cart, ctx.requestId) };
     },
   },
 
@@ -510,14 +528,14 @@ export const storeOps = {
     async run(ctx, args) {
       const cartId = requireCart(ctx);
       const itemId = v.str(args.itemId, "itemId", { max: 60, pattern: /^cali_[A-Za-z0-9]+$/ });
-      const quantity = v.int(args.quantity, "quantity", { min: 0, max: 10 });
+      const quantity = v.int(args.quantity, "quantity", { min: 0, max: MAX_QTY });
       if (quantity === 0) {
         await medusa(ctx, `/store/carts/${cartId}/line-items/${itemId}`, { method: "DELETE", auth: true });
         ctx.track("Product Removed", {});
       } else {
         await medusa(ctx, `/store/carts/${cartId}/line-items/${itemId}`, { method: "POST", body: { quantity }, auth: true });
       }
-      return { cart: cartView(await loadCart(ctx)) };
+      return { cart: await cartWithMinimums(await loadCart(ctx), ctx.requestId) };
     },
   },
 
@@ -570,7 +588,7 @@ export const storeOps = {
       });
       ctx.track("Checkout Started", { delivery_payer: policy?.payer || "customer" });
       return {
-        cart: cartView(selected?.cart),
+        cart: await cartWithMinimums(selected?.cart, ctx.requestId),
         delivery: { payer: policy?.payer || "customer", amount: policy?.payer === "seller" ? 0 : deliveryAmount, vendorName: policy?.vendor_name || "" },
       };
     },

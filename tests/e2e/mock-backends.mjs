@@ -380,7 +380,7 @@ export function createMockBackends() {
     if (path === "/store/hash/products") {
       return send(200, {
         products: [
-          { product_id: "prod_1", vendor_id: "hv_a", vendor_name: "Gear Co", title: "Pro Headset", kind: "product", variant_id: "variant_1", price_inr: 2499, available: 5, thumbnail: "https://res.cloudinary.com/x/h.jpg", ...(process.env.MOCK_RICH ? RICH_HEADSET : {}) },
+          { product_id: "prod_1", vendor_id: "hv_a", vendor_name: "Gear Co", title: "Pro Headset", kind: "product", variant_id: "variant_1", price_inr: 2499, min_order_qty: 2, available: 5, thumbnail: "https://res.cloudinary.com/x/h.jpg", ...(process.env.MOCK_RICH ? RICH_HEADSET : {}) },
           { product_id: "prod_2", vendor_id: "hv_b", vendor_name: "Other Co", title: "Mouse", kind: "product", variant_id: "variant_2", price_inr: 999, available: 2, thumbnail: "" },
           ...(process.env.MOCK_RICH ? RICH_PRODUCTS : []),
         ],
@@ -432,14 +432,14 @@ export function createMockBackends() {
       const subtotal = c.items.reduce((s, i) => s + i.unit_price * i.quantity, 0);
       return { cart: { id: c.id, email: c.email, currency_code: "inr", items: c.items, item_subtotal: subtotal, shipping_total: c.shipping, tax_total: 0, total: subtotal + c.shipping, shipping_address: c.address, shipping_methods: c.shipping_methods, completed_at: c.completed_at } };
     };
-    const prices = new Proxy({ variant_1: { price: 2499, vendor: "hv_a", title: "Pro Headset" }, variant_2: { price: 999, vendor: "hv_b", title: "Mouse" } }, {
+    const prices = new Proxy({ variant_1: { id: "prod_1", price: 2499, vendor: "hv_a", title: "Pro Headset" }, variant_2: { id: "prod_2", price: 999, vendor: "hv_b", title: "Mouse" } }, {
       // Rich-mode colour SKUs of the headset share its seller and price.
       get: (t, k) => t[k] || (String(k).startsWith("variant_1") ? t.variant_1 : String(k).startsWith("variant_r") ? { price: 1999, vendor: `hv_r${String(k).slice(9)}`, title: "Gear" } : undefined),
     });
     if (req.method === "POST" && path === "/store/carts") {
       const id = `cart_${crypto.randomBytes(4).toString("hex")}`;
       const c = { id, owner: actor(), email: body.email, items: [], shipping: 0, address: null, shipping_methods: [] };
-      for (const it of body.items) c.items.push({ id: `cali_${crypto.randomBytes(3).toString("hex")}`, variant_id: it.variant_id, quantity: it.quantity, unit_price: prices[it.variant_id].price, product_title: prices[it.variant_id].title });
+      for (const it of body.items) c.items.push({ id: `cali_${crypto.randomBytes(3).toString("hex")}`, variant_id: it.variant_id, product_id: prices[it.variant_id].id, quantity: it.quantity, unit_price: prices[it.variant_id].price, product_title: prices[it.variant_id].title });
       state.carts.set(id, c);
       return send(200, cartJson(c));
     }
@@ -457,7 +457,7 @@ export function createMockBackends() {
       if (!c) return send(404, { message: "Cart not found" });
       const vendor = prices[body.variant_id].vendor;
       if (c.items.some((i) => prices[i.variant_id].vendor !== vendor)) return send(400, { message: "Cart items must come from one vendor" });
-      c.items.push({ id: `cali_${crypto.randomBytes(3).toString("hex")}`, variant_id: body.variant_id, quantity: body.quantity, unit_price: prices[body.variant_id].price, product_title: prices[body.variant_id].title });
+      c.items.push({ id: `cali_${crypto.randomBytes(3).toString("hex")}`, variant_id: body.variant_id, product_id: prices[body.variant_id].id, quantity: body.quantity, unit_price: prices[body.variant_id].price, product_title: prices[body.variant_id].title });
       return send(200, cartJson(c));
     }
     if ((match = m(/^\/store\/carts\/(cart_\w+)\/line-items\/(cali_\w+)$/))) {

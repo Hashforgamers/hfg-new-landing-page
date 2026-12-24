@@ -418,18 +418,22 @@ export function ProductView({ product, crumbs = null }) {
     [variants],
   );
 
-  const [qty, setQty] = useState(1);
+  const minQty = product.minQty || 1;
+  const [qty, setQty] = useState(minQty);
   const [busy, setBusy] = useState("");
   const [notice, setNotice] = useState(null);
   const soldOut = !current || current.available <= 0;
-  const maxQty = Math.max(1, Math.min(10, current?.available || 1));
+  // The minimum counts all variants together, so a buyer may mix colours: one variant can start
+  // below it when it has less stock, and the cart says what is still missing.
+  const maxQty = Math.max(1, Math.min(Math.max(10, minQty * 5), current?.available || 1));
+  const startQty = Math.min(minQty, maxQty);
 
   useEffect(() => {
     track("Product Viewed", { product_id: product.id, vendor_id: product.vendorId, price: product.price });
     viewItem(productItem(product), "marketplace");
   }, [product.id, product.vendorId, product.price]);
 
-  useEffect(() => setQty((q) => Math.min(q, maxQty)), [maxQty]);
+  useEffect(() => setQty((q) => Math.min(Math.max(q, startQty), maxQty)), [startQty, maxQty]);
 
   const isAvailable = (key) => (value) =>
     variants.some((v) => v.options[key] === value && v.available > 0 && options.every((o) => keyOf(o) === key || v.options[keyOf(o)] === picked[keyOf(o)]));
@@ -456,8 +460,8 @@ export function ProductView({ product, crumbs = null }) {
         sessionStorage.removeItem(PENDING_KEY);
         const v = variants.find((x) => x.id === pending.variantId);
         if (v) setPicked({ ...v.options });
-        setQty(pending.qty || 1);
-        add(Boolean(pending.goToCart), pending.qty || 1, pending.variantId);
+        setQty(pending.qty || startQty);
+        add(Boolean(pending.goToCart), pending.qty || startQty, pending.variantId);
       }
     } catch {}
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -519,12 +523,13 @@ export function ProductView({ product, crumbs = null }) {
           <button type="button" aria-label="Decrease quantity" className="rounded-full p-1.5 text-white/80 hover:bg-white/10 disabled:opacity-30" disabled={qty <= 1} onClick={() => setQty((q) => q - 1)}>
             <Minus className="h-4 w-4" />
           </button>
-          <span className="w-5 text-center text-[17px] text-white" aria-live="polite">{qty}</span>
+          <span className="min-w-5 text-center text-[17px] text-white" aria-live="polite">{qty}</span>
           <button type="button" aria-label="Increase quantity" className="rounded-full p-1.5 text-white/80 hover:bg-white/10 disabled:opacity-30" disabled={qty >= maxQty || soldOut} onClick={() => setQty((q) => q + 1)}>
             <Plus className="h-4 w-4" />
           </button>
         </span>
       </label>
+      {minQty > 1 && <p className="mt-2 text-sm text-[#ff9a3d]">Minimum order {minQty}{variants.length > 1 ? ", any mix of options" : ""}</p>}
 
       <div className="mt-4 grid gap-3">
         <Button size="lg" disabled={soldOut || !ready} loading={busy === "add"} onClick={() => add(false)}>

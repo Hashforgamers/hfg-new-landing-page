@@ -494,6 +494,15 @@ try {
     assert.ok(mock.calls.some((c) => c.path === "/store/customers" && c.method === "POST"));
   });
 
+  await test("the cart carries each item's minimum order, and quantities above 10 are allowed", async () => {
+    const { cart } = await secureCall("store.cart.get");
+    assert.equal(cart.items[0].minQty, 2);
+    const more = await secureCall("store.cart.update", { itemId: cart.items[0].id, quantity: 25 });
+    assert.equal(more.cart.items[0].quantity, 25);
+    const back = await secureCall("store.cart.update", { itemId: cart.items[0].id, quantity: 1 });
+    assert.equal(back.cart.items[0].minQty, 2);
+  });
+
   await test("mixed-vendor add is refused with a clear message", async () => {
     await assert.rejects(() => secureCall("store.cart.add", { variantId: "variant_2", quantity: 1 }), (e) => e.code === "mixed_vendor");
   });

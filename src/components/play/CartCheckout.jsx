@@ -15,6 +15,13 @@ import { Button, Empty, Eyebrow, Field, Input, Notice, Panel, SecureBadge, Spinn
 const EMPTY_ADDRESS = { first_name: "", last_name: "", address_1: "", address_2: "", city: "", province: "", postal_code: "", phone: "" };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/** 1 to 10, plus the minimum order, a few steps above it, and whatever is in the cart now. */
+function quantityChoices(item) {
+  const min = item.minQty || 1;
+  const above = min > 1 ? Array.from({ length: 11 }, (_, i) => min + i).concat([2, 3, 4, 5].map((x) => min * x)) : [];
+  return [...new Set([...Array.from({ length: 10 }, (_, i) => i + 1), ...above, item.quantity])].filter((n) => n <= 1000).sort((a, b) => a - b);
+}
+
 export default function CartCheckout() {
   const { user, ready } = useAuth();
   const requireLogin = useRequireLogin();
@@ -170,6 +177,10 @@ export default function CartCheckout() {
     );
   }
 
+  // Minimums count every variant of a product together.
+  const inCart = (productId) => cart.items.reduce((n, i) => n + (i.productId === productId ? i.quantity : 0), 0);
+  const short = cart.items.filter((i) => inCart(i.productId) < (i.minQty || 1));
+
   const set = (k) => (e) => {
     setPrepared(null);
     setAddress({ ...address, [k]: e.target.value });
@@ -198,6 +209,11 @@ export default function CartCheckout() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[15px] font-medium">{item.title}</p>
                     <p className="text-xs text-white/50">{inr(item.unitPrice)} each</p>
+                    {item.minQty > 1 && (
+                      <p className={short.includes(item) ? "text-xs text-[#ff9a3d]" : "text-xs text-white/50"}>
+                        Minimum order {item.minQty}{short.includes(item) ? `, add ${item.minQty - inCart(item.productId)} more` : ""}
+                      </p>
+                    )}
                   </div>
                   <select
                     aria-label="Quantity"
@@ -206,7 +222,7 @@ export default function CartCheckout() {
                     onChange={(e) => changeQty(item, Number(e.target.value))}
                     className="rounded-xl border border-white/10 bg-black px-3 py-2 text-sm"
                   >
-                    {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+                    {quantityChoices(item).map((n) => (
                       <option key={n} value={n}>{n}</option>
                     ))}
                   </select>
@@ -258,9 +274,10 @@ export default function CartCheckout() {
               <div className="flex justify-between border-t border-white/10 pt-3 text-base font-bold text-white"><span>Total</span><span>{inr(cart.total)}</span></div>
             </div>
             {flowError && <div className="mt-4"><Notice>{flowError}</Notice></div>}
-            <Button className="mt-5 w-full" disabled={!prepared} loading={busy === "pay" || busy === "complete"} onClick={onPay}>
+            <Button className="mt-5 w-full" disabled={!prepared || short.length > 0} loading={busy === "pay" || busy === "complete"} onClick={onPay}>
               {busy === "complete" ? "Confirming payment" : `Pay ${inr(cart.total)}`}
             </Button>
+            {short.length > 0 && <p className="mt-3 text-center text-xs text-[#ff9a3d]">Reach the minimum order quantity to pay.</p>}
             {!prepared && <p className="mt-3 text-center text-xs text-white/50">Add your delivery address to continue.</p>}
             <p className="mt-3 text-[11px] leading-5 text-white/40">
               One seller per order. You&apos;ll get a completion code in My Orders to share with the seller only after delivery.
