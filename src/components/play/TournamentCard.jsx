@@ -6,7 +6,7 @@ const TONE = {
   live: "bg-[#ff3d8b] text-white", open: "bg-emerald-500/20 text-emerald-200", warn: "bg-amber-400/20 text-amber-100", muted: "bg-black/60 text-white/70",
 };
 
-/** Server-safe. `cafe` off on a cafe's own page. */
+/** Server-safe. `cafe` off on the own page of a cafe or an organizer. */
 export default function TournamentCard({ t, cafe = true }) {
   const status = statusLine(t);
   const first = t.prizes.find((p) => p.rank === 1);

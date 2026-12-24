@@ -13,8 +13,10 @@ import ScrollProgress from "@/components/landing/ScrollProgress";
 import StoreButtons from "@/components/landing/StoreButtons";
 import TournamentCard from "@/components/play/TournamentCard";
 import { GAMES } from "@/lib/landing";
-import { listTournaments } from "@/lib/server/tournaments";
+import { listOrganizers, listTournaments } from "@/lib/server/tournaments";
 import { breadcrumbLd, buildPageMetadata } from "@/lib/site";
+import { HOST_URL, organizerPath } from "@/lib/tournaments";
+import { BadgeCheck } from "lucide-react";
 
 export const metadata = buildPageMetadata({
   title: "Esports Tournament App in India",
@@ -74,9 +76,11 @@ const FAQS = [
 ];
 
 export default async function TournamentsPage() {
-  const cups = await listTournaments();
-  const next = cups.filter((t) => t.phase !== "completed");
-  const finished = cups.filter((t) => t.phase === "completed").slice(0, 4);
+  const [cups, hosts] = await Promise.all([listTournaments({ limit: 100 }), listOrganizers()]);
+  const atCafes = cups.filter((t) => !t.organized), byHosts = cups.filter((t) => t.organized);
+  const next = atCafes.filter((t) => t.phase !== "completed");
+  const finished = atCafes.filter((t) => t.phase === "completed").slice(0, 4);
+  const hosted = [...byHosts.filter((t) => t.phase !== "completed"), ...byHosts.filter((t) => t.phase === "completed").slice(0, 4)];
   return (
     <AppShell>
       <JsonLd data={breadcrumbLd("Esports Tournaments", "/tournaments")} />
@@ -102,7 +106,20 @@ export default async function TournamentsPage() {
           </div>
         }
       />
-      {cups.length > 0 && (
+      {(hosted.length > 0 || hosts.length > 0) && (
+        <section id="verified-hosts" className="bg-black px-4 pt-20 sm:px-8" aria-labelledby="t-hosts-title">
+          <div className="mx-auto max-w-[1500px]">
+            <h2 id="t-hosts-title" className="font-display text-5xl uppercase leading-none text-white sm:text-7xl">By verified hosts</h2>
+            <p className="mt-4 max-w-2xl text-base leading-7 text-white/70">Esports organizers that Hash has checked. Their pages show which prizes they paid.</p>
+            {hosted.length > 0 && <ul className="font-body mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{hosted.map((t) => <li key={t.id}><TournamentCard t={t} /></li>)}</ul>}
+            {hosts.length > 0 && <ul className="font-body mt-8 flex flex-wrap gap-3">{hosts.slice(0, 24).map((h) => (
+              <li key={h.slug}><Link href={organizerPath(h.slug)} className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-4 py-2 text-sm text-white hover:border-white/40">{h.name}<BadgeCheck className="h-4 w-4 text-sky-400" aria-label="Verified" /></Link></li>
+            ))}</ul>}
+            <p className="mt-6 text-sm text-white/60">You run tournaments? <a href={HOST_URL} className="text-white underline underline-offset-4">Become a verified host</a></p>
+          </div>
+        </section>
+      )}
+      {atCafes.length > 0 && (
         <section id="cafe-tournaments" className="bg-black px-4 py-20 sm:px-8" aria-labelledby="t-cafes-title">
           <div className="mx-auto max-w-[1500px]">
             <h2 id="t-cafes-title" className="font-display text-5xl uppercase leading-none text-white sm:text-7xl">At gaming cafes</h2>

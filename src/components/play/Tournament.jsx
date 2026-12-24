@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "@/components/SiteLink";
-import { Banknote, CalendarDays, Check, MapPin, Navigation, Swords, Trophy, Users } from "lucide-react";
+import { BadgeCheck, Banknote, CalendarDays, Check, MapPin, Navigation, Swords, Trophy, Users } from "lucide-react";
 import { secureCall } from "@/lib/secure/client";
-import { cupPath, entryText, gameName, place, prizeText, roundName, statusLine, when } from "@/lib/tournaments";
+import { cupPath, entryText, gameName, organizerPath, place, prizeText, roundName, statusLine, when } from "@/lib/tournaments";
 import { track } from "@/lib/analytics-client";
 import { useAuth, useRequireLogin } from "./PlayShell";
 import { ShareMenu } from "./ProductDetail";
+import { MatchPanel, PrizePanel, RoomsPanel, StageTables } from "./TournamentPlay";
 import { Button, Field, Input, Notice, Panel, Spinner, buttonClass, cx, inr } from "./ui";
 
 const REFRESH_MS = 30_000;
@@ -46,12 +47,13 @@ export default function Tournament({ initial, cafe }) {
           <p className="text-sm text-white/60">
             <span className={cx("font-semibold", status.tone === "live" ? "text-[#ff6aa6]" : status.tone === "open" ? "text-emerald-300" : status.tone === "warn" ? "text-amber-200" : "text-white/70")}>{status.text}</span>
             {" · "}{gameName(t.game)}{" · "}
-            {cafe ? <Link href={cafe.href} className="text-white underline-offset-4 hover:underline">{t.cafe}</Link> : t.cafe}
+            {cafe ? <Link href={cafe.href} className="text-white underline-offset-4 hover:underline">{t.cafe}</Link>
+              : t.host?.verified ? <Link href={organizerPath(t.host.slug)} className="inline-flex items-center gap-1 text-white underline-offset-4 hover:underline">{t.cafe}<BadgeCheck className="h-4 w-4 text-sky-400" aria-label="Verified host" /></Link> : t.cafe}
           </p>
           <h1 className="mt-2 break-words font-display text-[clamp(2.2rem,4.4vw,3.75rem)] uppercase leading-[0.95] text-white">{t.title}</h1>
           {presenter && <p className="mt-3 text-[15px] text-white/60">Presented by <span className="font-semibold text-white">{presenter.name}</span></p>}
         </div>
-        <div className="shrink-0"><ShareMenu title={t.title} text={`${t.title}, ${gameName(t.game)} at ${t.cafe}, ${when(t.startAt)}`} /></div>
+        <div className="shrink-0"><ShareMenu title={t.title} text={`${t.title}, ${gameName(t.game)} ${t.organized ? "by" : "at"} ${t.cafe}, ${when(t.startAt)}`} /></div>
       </div>
 
       <div className="mt-6 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-10">
@@ -69,11 +71,18 @@ export default function Tournament({ initial, cafe }) {
                     <li key={w.id} className={cx("flex items-center gap-4 rounded-[20px] border px-5 py-4", w.finalRank === 1 ? "border-[#ffd23d]/40 bg-[#ffd23d]/[0.07]" : "border-white/[0.08] bg-[#0e0e12]")}>
                       <span className="w-9 font-display text-2xl text-white">{place(w.finalRank)}</span>
                       <span className="min-w-0 flex-1 truncate text-[17px] font-semibold text-white">{w.name}</span>
-                      {prize && <span className="text-sm text-white/70">{prizeText(prize)}</span>}
+                      {prize && <span className="text-right text-sm text-white/70">{prizeText(prize)}
+                        {t.paidPrizes && <span className={cx("block text-xs", t.paidPrizes[w.finalRank] ? "text-emerald-300" : "text-amber-200")}>{{ confirmed: "Received", paid: "Paid by the host" }[t.paidPrizes[w.finalRank]] || "Not paid yet"}</span>}</span>}
                     </li>
                   );
                 })}
               </ol>
+            </Block>
+          )}
+
+          {t.news?.length > 0 && !t.canceled && (
+            <Block title="From the host">
+              <ul className="space-y-2">{t.news.slice(0, 5).map((n) => <li key={n.at} className="rounded-[20px] border border-white/[0.08] bg-[#0e0e12] px-5 py-3.5"><p className="whitespace-pre-line break-words text-[15px] leading-6 text-white/85">{n.text}</p><p className="mt-1 text-xs text-white/45">{when(n.at)}</p></li>)}</ul>
             </Block>
           )}
 
@@ -97,7 +106,8 @@ export default function Tournament({ initial, cafe }) {
           </dl>
 
           {t.matches.length > 0 && <Block title="Bracket"><Bracket matches={t.matches} /></Block>}
-          {t.points && t.teams.some((x) => x.points) && !winners.length && <Block title="Points so far"><Points teams={t.teams} /></Block>}
+          {t.stages?.length > 0 && <Block title="Tables"><StageTables stages={t.stages} /></Block>}
+          {t.points && !t.stages?.length && t.teams.some((x) => x.points) && !winners.length && <Block title="Points so far"><Points teams={t.teams} /></Block>}
 
           {t.prizes.length > 0 && !winners.length && (
             <Block title="Prizes">
@@ -109,7 +119,7 @@ export default function Tournament({ initial, cafe }) {
                   </li>
                 ))}
               </ul>
-              <p className="mt-2 text-[13px] text-white/50">Prizes are given by {t.sponsor || t.cafe}, not by Hash.</p>
+              <p className="mt-2 text-[13px] text-white/50">Prizes are given by {t.sponsor || t.cafe}, not by Hash.{t.host?.verified && " This page shows when each prize is paid."}</p>
             </Block>
           )}
 
@@ -117,18 +127,33 @@ export default function Tournament({ initial, cafe }) {
 
           {t.description && <Block title="About"><p className="whitespace-pre-line text-[15px] leading-7 text-white/75">{t.description}</p></Block>}
 
-          {(t.rules || t.server || t.maps.length > 0) && (
+          {(t.rules || t.server || t.maps.length > 0 || t.scoring) && (
             <Block title="Rules">
               {t.rules && <p className="whitespace-pre-line text-[15px] leading-7 text-white/75">{t.rules}</p>}
               {(t.server || t.maps.length > 0) && <p className="mt-3 text-sm text-white/55">{[t.server && `Server: ${t.server}`, t.maps.length && `Maps: ${t.maps.join(", ")}`].filter(Boolean).join(". ")}</p>}
+              {t.points && t.scoring && <p className="mt-3 text-sm leading-6 text-white/55">Points from first place down: {t.scoring.placement.join(", ")}. Each kill: {t.scoring.kill}.</p>}
             </Block>
           )}
 
-          {t.teams.length > 0 && !t.matches.length && !winners.length && !t.teams.some((x) => x.points) && (
+          {t.teams.length > 0 && !t.matches.length && !t.stages?.length && !winners.length && !t.teams.some((x) => x.points) && (
             <Block title={t.solo ? "Who is playing" : "Teams"}>
               <ul className="flex flex-wrap gap-2">
                 {t.teams.map((x) => <li key={x.id} className="rounded-full border border-white/10 px-3.5 py-1.5 text-sm text-white/85">{x.name}</li>)}
               </ul>
+            </Block>
+          )}
+
+          {t.host && (t.venue || t.stream || t.discord) && (
+            <Block title={t.online ? "Where" : "Venue"}>
+              <div className="flex flex-wrap items-center gap-3 rounded-[24px] border border-white/[0.08] bg-[#0e0e12] p-5">
+                {t.venue && <p className="flex min-w-0 gap-3 text-[15px] leading-6 text-white/80"><MapPin className="mt-1 h-4 w-4 shrink-0 text-white/40" aria-hidden />{t.venue}</p>}
+                {!t.venue && <p className="text-[15px] text-white/80">Played online</p>}
+                <span className="ml-auto flex flex-wrap gap-2">
+                  {t.venue && <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(t.venue)}`} target="_blank" rel="noopener noreferrer" className={buttonClass({ variant: "ghost", size: "sm" })}><Navigation className="h-4 w-4" aria-hidden /> Directions</a>}
+                  {t.stream && <a href={t.stream} target="_blank" rel="noopener noreferrer nofollow" className={buttonClass({ variant: "ghost", size: "sm" })}>Watch the stream</a>}
+                  {t.discord && <a href={t.discord} target="_blank" rel="noopener noreferrer nofollow" className={buttonClass({ variant: "ghost", size: "sm" })}>Join the Discord</a>}
+                </span>
+              </div>
             </Block>
           )}
 
@@ -190,7 +215,7 @@ function CanceledCard({ t }) {
     <Panel>
       <h2 className="text-xl font-semibold text-white">This tournament was canceled</h2>
       <p className="mt-2 text-[15px] leading-7 text-white/70">{t.cancelReason || `${t.cafe} canceled this tournament.`}</p>
-      {t.fee > 0 && <p className="mt-2 text-sm text-white/55">If you paid the entry fee, {t.cafe} returns it. Ask at the counter.</p>}
+      {t.fee > 0 && <p className="mt-2 text-sm text-white/55">If you paid the entry fee, {t.cafe} returns it. {t.organized ? "Ask them for it." : "Ask at the counter."}</p>}
       <Link href="/tournaments" className={buttonClass({ className: "mt-5" })}>Other tournaments</Link>
     </Panel>
   );
@@ -253,12 +278,13 @@ function EntryCard({ t, reload }) {
   if (entry) return <Panel><MyEntry t={t} entry={entry} act={act} busy={busy} />{problem}</Panel>;
 
   const team = invite && t.teams.find((x) => x.id === invite);
-  const canJoin = team && !t.solo && t.phase !== "completed" && !t.matches.length;
+  const drawn = t.matches.length > 0 || t.stages?.length > 0;
+  const canJoin = team && !t.solo && t.phase !== "completed" && !drawn;
   if (!canJoin && !t.open) {
     return (
       <Panel>
         <h2 className="text-xl font-semibold text-white">{t.phase === "completed" ? "This tournament is over" : t.spotsLeft === 0 ? "All places are taken" : "Online entries are closed"}</h2>
-        <p className="mt-2 text-[15px] leading-7 text-white/70">{t.phase === "completed" ? "See the results on this page." : `Ask at ${t.cafe} if a team drops out or walk-ins are still possible.`}</p>
+        <p className="mt-2 text-[15px] leading-7 text-white/70">{t.phase === "completed" ? "See the results on this page." : t.organized ? `${t.cafe} no longer takes teams here.` : `Ask at ${t.cafe} if a team drops out or walk-ins are still possible.`}</p>
         <Link href="/tournaments" className={buttonClass({ variant: "subtle", className: "mt-5" })}>Other tournaments</Link>
         {problem}
       </Panel>
@@ -271,7 +297,8 @@ function EntryCard({ t, reload }) {
       <h2 className="text-xl font-semibold text-white">{heading}</h2>
       <p className="mt-1.5 text-sm leading-6 text-white/60">
         {canJoin ? "Your teammate invited you." : `Online entries close ${when(t.closesAt)}.`}
-        {t.fee > 0 && !canJoin && ` Pay ${entryText(t)} at the cafe. Your place is confirmed when the cafe marks it paid.`}
+        {t.fee > 0 && !canJoin && ` ${t.organized ? `You pay ${entryText(t)} straight to ${t.cafe} after you enter, not to Hash.` : `Pay ${entryText(t)} at the cafe. Your place is confirmed when the cafe marks it paid.`}`}
+        {t.approval && !canJoin && ` ${t.cafe} checks each entry before it is confirmed.`}
       </p>
       {invite && !team && <div className="mt-4"><Notice>The team in your link is not entered any more. Ask your teammate for a new link.</Notice></div>}
       {!user ? (
@@ -333,6 +360,8 @@ function EnterForm({ t, user, busy, onEnter }) {
   );
 }
 
+const playsIn = (stage, teamId) => stage.groups.some((g) => g.rows.some((r) => r.id === teamId));
+
 function MyEntry({ t, entry, act, busy }) {
   const [copied, setCopied] = useState(false);
   const [sure, setSure] = useState(false);
@@ -340,7 +369,7 @@ function MyEntry({ t, entry, act, busy }) {
   useEffect(() => setOrigin(window.location.origin), []);
 
   if (entry.status === "canceled") {
-    return (<><h2 className="text-xl font-semibold text-white">{entry.team} is not playing</h2><p className="mt-2 text-[15px] leading-7 text-white/70">{t.cafe} took this entry out. Ask at the counter if this is wrong.</p></>);
+    return (<><h2 className="text-xl font-semibold text-white">{entry.team} is not playing</h2><p className="mt-2 text-[15px] leading-7 text-white/70">{t.cafe} took this entry out. {t.organized ? "Ask them" : "Ask at the counter"} if this is wrong.</p></>);
   }
   const over = t.phase === "completed";
   const result = t.teams.find((x) => x.id === entry.teamId)?.finalRank;
@@ -351,29 +380,47 @@ function MyEntry({ t, entry, act, busy }) {
   const line = over ? (result ? `You finished ${place(result)}.` : "Thanks for playing.")
     : lost ? "You are out of the knockout. Good game."
     : upcoming ? (rival ? `Your next match is against ${rival}.` : "You are through. Your next opponent is not decided yet.")
-    : entry.checkedIn ? "You are checked in. The bracket appears here when the cafe makes it."
+    : entry.waiting ? `${t.cafe} is checking your entry. This page tells you when you are in.`
+    : t.organized && entry.due > 0 ? `Pay ${inr(entry.due)} to ${t.cafe}. They confirm your place when they have it.`
+    : t.stages?.length ? (playsIn(t.stages[t.stages.length - 1], entry.teamId) ? (entry.rooms.some((r) => !r.finished) ? "Your matches are below." : "You are in the draw. Your next matches appear here.")
+      : playsIn(t.stages[0], entry.teamId) ? "Your team did not go through. Good game." : `Your team is not in the draw. Ask ${t.cafe} if this is wrong.`)
+    : entry.checkedIn ? `You are checked in. ${t.organized && t.points ? "Your group appears here when it is drawn." : `The bracket appears here when the ${t.organized ? "host" : "cafe"} makes it.`}`
     : entry.due > 0 ? `Pay ${inr(entry.due)} at ${t.cafe} to confirm your place.`
     : t.points && t.phase === "live" ? "Points show here as the cafe enters them."
+    : t.organized ? `${t.online ? "Be online" : "Be at the venue"} on ${when(t.startAt)}. Your matches and rooms appear here.`
     : `Be at ${t.cafe} on ${when(t.startAt)}.`;
 
   return (
     <>
-      <p className="flex items-center gap-2 text-sm font-medium text-emerald-300"><Check className="h-4 w-4" aria-hidden />{entry.due > 0 ? "Entered, not paid yet" : "You are in"}</p>
+      <p className="flex items-center gap-2 text-sm font-medium text-emerald-300"><Check className="h-4 w-4" aria-hidden />{entry.waiting ? "Entered, waiting for the host" : entry.due > 0 ? "Entered, not paid yet" : "You are in"}</p>
       <h2 className="mt-1 break-words text-2xl font-semibold tracking-tight text-white">{entry.team}</h2>
       <p className="mt-2 text-[15px] leading-7 text-white/75">{line}</p>
 
-      {entry.canCheckIn && <Button size="lg" variant="accent" className="mt-4 w-full" loading={busy === "checkIn"} onClick={() => act("checkIn")}>I am at the cafe, check in</Button>}
+      {entry.canCheckIn && <Button size="lg" variant="accent" className="mt-4 w-full" loading={busy === "checkIn"} onClick={() => act("checkIn")}>{t.online ? "Check in" : t.organized ? "I am at the venue, check in" : "I am at the cafe, check in"}</Button>}
+
+      {t.organized && <>
+        {entry.payQr && entry.due > 0 && (
+          <figure className="mt-4 rounded-2xl bg-white p-3 text-center">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={entry.payQr} alt={`Payment QR of ${t.cafe}`} className="mx-auto max-h-64 w-auto" />
+            <figcaption className="mt-2 text-xs text-black/60">Pay {t.cafe} directly. Hash does not take or hold this money.</figcaption>
+          </figure>
+        )}
+        <PrizePanel t={t} entry={entry} act={act} busy={busy} />
+        <MatchPanel t={t} entry={entry} act={act} busy={busy} />
+        <RoomsPanel entry={entry} />
+      </>}
 
       {!entry.solo && (
         <div className="mt-5 border-t border-white/[0.08] pt-4">
           <h3 className="text-sm font-medium text-white/60">Players</h3>
           <ul className="mt-2 space-y-1 text-[15px] text-white">{[...entry.players, ...entry.guests].map((p, i) => <li key={`${p}-${i}`}>{p}</li>)}</ul>
-          {entry.openSeats > 0 && !over && !t.matches.length && (
+          {entry.openSeats > 0 && !over && !t.matches.length && !t.stages?.length && (
             <div className="mt-4 space-y-2">
               <p className="text-sm text-white/60">Send this to your teammates so they are in the team too.</p>
               <div className="flex flex-wrap gap-2">
                 <a className={buttonClass({ size: "sm" })} target="_blank" rel="noopener noreferrer"
-                  href={`https://wa.me/?text=${encodeURIComponent(`Join my team ${entry.team} for ${t.title} at ${t.cafe}: ${link}`)}`}>Invite on WhatsApp</a>
+                  href={`https://wa.me/?text=${encodeURIComponent(`Join my team ${entry.team} for ${t.title} ${t.organized ? "by" : "at"} ${t.cafe}: ${link}`)}`}>Invite on WhatsApp</a>
                 <Button size="sm" variant="subtle" onClick={async () => {
                   try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch {}
                 }}>{copied ? "Copied" : "Copy link"}</Button>

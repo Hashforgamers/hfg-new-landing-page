@@ -58,12 +58,13 @@ function Thumb({ src, className = "" }) {
 
 function TournamentsTab({ cups, failed }) {
   if (!cups) return failed ? null : <Spinner label="Loading tournaments" />;
-  if (!cups.length) return <Empty title="No tournaments yet"><Link href="/tournaments" className="underline">See what cafes are hosting</Link></Empty>;
+  if (!cups.length) return <Empty title="No tournaments yet"><Link href="/tournaments" className="underline">See the tournaments you can enter</Link></Empty>;
   const status = (t) =>
     t.canceled ? { label: "Canceled", tone: "danger" }
       : t.status === "canceled" ? { label: "Taken out", tone: "muted" }
         : t.phase === "completed" ? { label: "Finished", tone: "muted" }
-          : t.due > 0 ? { label: `Pay ${inr(t.due)} at the cafe`, tone: "warn" }
+          : t.waiting ? { label: "Waiting for the host", tone: "warn" }
+          : t.due > 0 ? { label: `Pay ${inr(t.due)} ${t.organized ? "to the host" : "at the cafe"}`, tone: "warn" }
             : { label: t.checkedIn ? "Checked in" : t.phase === "live" ? "Live now" : "You are in", tone: "success" };
   return (
     <ul className="space-y-3">
