@@ -7,6 +7,9 @@ import { secureCall } from "@/lib/secure/client";
 import { track } from "@/lib/analytics-client";
 import { addPaymentInfo, addToCart, beginCheckout, cafeItem, purchase, viewItem } from "@/lib/commerce";
 import { openRazorpay } from "@/lib/razorpay-client";
+import { cafePath } from "@/lib/verticals";
+import { FoodMenu, Stepper, foodItems, useMenu } from "./FoodMenu";
+import InviteFriends from "./InviteFriends";
 import { useAuth, useRequireLogin } from "./PlayShell";
 import { Button, Chip, Label, Notice, Panel, SecureBadge, Spinner, Title, buttonClass, cx, formatTime, inr } from "./ui";
 
@@ -75,6 +78,9 @@ export default function CafeBooking({ vendorId, initial = null, cafeUrl = "/book
   const [slots, setSlots] = useState(null);
   const [slotError, setSlotError] = useState("");
   const [picked, setPicked] = useState([]);
+  const [players, setPlayers] = useState(1);
+  const [cart, setCart] = useState({});
+  const [showFood, setShowFood] = useState(false);
   const [quote, setQuote] = useState(null);
   const [quoting, setQuoting] = useState(false);
   const [method, setMethod] = useState("online");
@@ -103,6 +109,8 @@ export default function CafeBooking({ vendorId, initial = null, cafeUrl = "/book
             setConsoleSel(c);
             setDate(draft.date);
             setPicked(draft.slotIds || []);
+            setPlayers(Math.min(draft.players || 1, c.maxPlayers || 1));
+            setCart(draft.cart || {});
           }
         }
         sessionStorage.removeItem(DRAFT_KEY);
@@ -151,6 +159,17 @@ export default function CafeBooking({ vendorId, initial = null, cafeUrl = "/book
     };
   }, [vendorId, consoleSel, date]);
 
+  // A PC squad needs one free PC per player, so a slot must have that many left.
+  const need = consoleSel?.stationEach ? players : 1;
+  useEffect(() => {
+    if (slots) setPicked((prev) => prev.filter((id) => slots.some((s) => s.id === id && s.available && s.left >= need)));
+  }, [need, slots]);
+
+  // Food is paid with the booking, so only where the money is taken now.
+  const canAddFood = ["online", "wallet"].includes(method);
+  const food = useMemo(() => (canAddFood ? foodItems(cart) : []), [cart, canAddFood]);
+  const { menu, error: menuError } = useMenu(vendorId, picked.length > 0);
+
   // Server-side quote whenever the selection changes
   useEffect(() => {
     setQuote(null);
@@ -158,7 +177,7 @@ export default function CafeBooking({ vendorId, initial = null, cafeUrl = "/book
     let cancelled = false;
     setQuoting(true);
     const t = setTimeout(() => {
-      secureCall("booking.quote", { vendorId, gameId: consoleSel.gameId, date, slotIds: picked })
+      secureCall("booking.quote", { vendorId, gameId: consoleSel.gameId, date, slotIds: picked, players, food })
         .then((q) => !cancelled && setQuote(q))
         .catch((err) => !cancelled && setFlowError(err.message))
         .finally(() => !cancelled && setQuoting(false));
@@ -167,7 +186,7 @@ export default function CafeBooking({ vendorId, initial = null, cafeUrl = "/book
       cancelled = true;
       clearTimeout(t);
     };
-  }, [vendorId, consoleSel, date, picked]);
+  }, [vendorId, consoleSel, date, picked, players, food]);
 
   // What this cafe accepts, as set in its dashboard (same rules as the app's checkout).
   const [payments, setPayments] = useState(null);
@@ -191,6 +210,7 @@ export default function CafeBooking({ vendorId, initial = null, cafeUrl = "/book
   }, [user, passes]);
   const usablePasses = (passes || []).filter(
     (p) =>
+      players === 1 && // a pass covers one player
       (p.vendorId == null ? payments?.hashPass : Number(p.vendorId) === Number(vendorId) && payments?.cafePass) &&
       (!p.validFrom || p.validFrom <= date) &&
       (!p.validTo || p.validTo >= date),
@@ -236,6 +256,8 @@ export default function CafeBooking({ vendorId, initial = null, cafeUrl = "/book
     setResult(null);
     setBooked(null);
     setPicked([]);
+    setCart({});
+    setShowFood(false);
     setQuote(null);
     setFlowError("");
     // Fresh availability for the same console and day.
@@ -248,7 +270,7 @@ export default function CafeBooking({ vendorId, initial = null, cafeUrl = "/book
     setFlowError("");
     if (!user) {
       try {
-        sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ vendorId, gameId: consoleSel.gameId, date, slotIds: picked }));
+        sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ vendorId, gameId: consoleSel.gameId, date, slotIds: picked, players, cart }));
       } catch {}
       requireLogin();
       return;
@@ -263,19 +285,23 @@ export default function CafeBooking({ vendorId, initial = null, cafeUrl = "/book
       purchase({ transactionId: `booking_${res.bookingIds?.[0] || res.paymentId || Date.now()}`, items, value: res.total ?? quote?.total, paymentType: payType, flow: "booking" });
     };
     const summary = {
-      console: consoleSel.name,
+      console: players > 1 ? `${consoleSel.name}, squad of ${players}` : consoleSel.name,
       date,
       dateText: new Date(`${date}T12:00:00+05:30`).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" }),
       times: (slots || []).filter((s) => picked.includes(s.id)).map((s) => `${formatTime(s.start)} – ${formatTime(s.end)}`),
+      food: (menu || []).flatMap((c) => c.items).filter((i) => food.some((f) => f.id === i.id)).map((i) => `${i.name} × ${cart[i.id]}`),
       total: quote?.total,
       method,
     };
+    let paymentId = "";
     try {
       const created = await secureCall("booking.create", {
         vendorId,
         gameId: consoleSel.gameId,
         date,
         slotIds: picked,
+        players,
+        food,
         paymentMethod: method.startsWith("pass:") ? "pass" : method,
         ...(method.startsWith("pass:") ? { userPassId: Number(method.slice(5)) } : {}),
       });
@@ -293,6 +319,7 @@ export default function CafeBooking({ vendorId, initial = null, cafeUrl = "/book
         setFlowError("Payment was cancelled. Your slots have been released.");
         return;
       }
+      paymentId = payment.paymentId;
       const confirmed = await secureCall("booking.confirmPayment", {
         intent: created.intent,
         razorpay: { paymentId: payment.paymentId, orderId: payment.orderId, signature: payment.signature },
@@ -301,6 +328,12 @@ export default function CafeBooking({ vendorId, initial = null, cafeUrl = "/book
       setBooked(summary);
       setResult(confirmed);
     } catch (err) {
+      if (paymentId && !(err.status >= 400 && err.status < 500)) {
+        // The money is taken and the answer got lost: never invite a second payment.
+        setBooked(summary);
+        setResult({ status: "needs_attention", paymentId, message: "Payment received, but we lost the connection. Check My bookings in a minute before you book again. If it isn't there, contact support with your payment ID." });
+        return;
+      }
       track("Booking Failed", { cafe_id: vendorId, method: method.startsWith("pass:") ? "pass" : method, code: String(err.code || err.status || "error").slice(0, 40), slots: picked.length });
       setFlowError(err.message);
       if (err.status === 409) {
@@ -324,7 +357,7 @@ export default function CafeBooking({ vendorId, initial = null, cafeUrl = "/book
   if (!detail) return <Panel><Spinner label="Loading cafe" /></Panel>;
 
   if (result) {
-    const tone = result.status === "needs_attention" ? "warn" : "success";
+    const tone = ["needs_attention", "slot_taken"].includes(result.status) ? "warn" : "success";
     const ids = result.bookingIds || [];
     return (
       <Panel>
@@ -333,7 +366,8 @@ export default function CafeBooking({ vendorId, initial = null, cafeUrl = "/book
           <Title className="mt-4 text-2xl md:text-2xl">
             {result.status === "confirmed" && "You're booked."}
             {result.status === "pending_acceptance" && "Booking requested."}
-            {result.status === "needs_attention" && "Payment received."}
+            {result.status === "needs_attention" && (result.paymentId ? "Payment received." : "Almost there.")}
+            {result.status === "slot_taken" && "This time was just taken."}
           </Title>
         </div>
         {booked && (
@@ -343,8 +377,10 @@ export default function CafeBooking({ vendorId, initial = null, cafeUrl = "/book
               ["Console", booked.console],
               ["Date", booked.dateText],
               ["Time", booked.times.join(", ")],
+              ["Food", booked.food.join(", ")],
               ["Total", result.paidWithPass ? "Covered by your pass" : booked.total != null ? `${inr(result.total ?? booked.total)}${booked.method === "pay_at_cafe" ? " at the cafe" : " paid"}` : ""],
               ids.length ? [ids.length > 1 ? "Booking IDs" : "Booking ID", ids.map((id) => `#${id}`).join(", ")] : null,
+              result.paymentId ? ["Payment ID", result.paymentId] : null,
             ]
               .filter((row) => row && row[1])
               .map(([k, v]) => (
@@ -357,13 +393,16 @@ export default function CafeBooking({ vendorId, initial = null, cafeUrl = "/book
         )}
         <div className="mt-4">
           <Notice tone={tone}>
-            {result.status === "confirmed" && "Show this booking at the counter from the Hash app or My bookings."}
+            {result.status === "confirmed" && "Show the entry code at the counter. It's in My bookings and in the Hash app."}
             {result.status === "pending_acceptance" && "The cafe will accept your booking shortly. You'll pay at the counter when you arrive."}
-            {result.status === "needs_attention" && result.message}
+            {["needs_attention", "slot_taken"].includes(result.status) && result.message}
           </Notice>
         </div>
         <div className="mt-6 grid gap-2">
           <Link href="/account#bookings" className={buttonClass({ className: "w-full" })}>View my bookings</Link>
+          {booked && ["confirmed", "pending_acceptance"].includes(result.status) && (
+            <InviteFriends cafeName={detail.cafe.name} when={`${booked.dateText}, ${booked.times[0] || ""}`} path={cafePath(detail.cafe)} />
+          )}
           <button type="button" onClick={startOver} className={buttonClass({ variant: "subtle", className: "w-full" })}>Book another slot</button>
         </div>
       </Panel>
@@ -373,7 +412,10 @@ export default function CafeBooking({ vendorId, initial = null, cafeUrl = "/book
   const { cafe, consoles } = detail;
   const pickedSlots = (slots || []).filter((s) => picked.includes(s.id));
   const walletShort = method === "wallet" && quote && wallet !== null && wallet < quote.total;
-  const visibleSlots = (slots || []).filter((s) => !isPast(date, s.start)).sort((a, b) => String(a.start).localeCompare(String(b.start)));
+  // The wallet keeps whole rupees only.
+  const walletUneven = method === "wallet" && quote && !Number.isInteger(quote.total);
+  const maxPlayers = consoleSel?.maxPlayers || 1;
+  const visibleSlots = (slots || []).filter((s) => !isPast(date, s.start)).map((s) => ({ ...s, available: s.available && s.left >= need })).sort((a, b) => String(a.start).localeCompare(String(b.start)));
 
   return (
     <Panel padded={false} className="overflow-hidden">
@@ -399,6 +441,7 @@ export default function CafeBooking({ vendorId, initial = null, cafeUrl = "/book
                   onClick={() => {
                     setConsoleSel(c);
                     setPicked([]);
+                    setPlayers(1);
                     track("Cafe Console Selected", { cafe_id: vendorId, console: c.name });
                   }}
                   className={cx(
@@ -417,6 +460,27 @@ export default function CafeBooking({ vendorId, initial = null, cafeUrl = "/book
                 </button>
               );
             })}
+          </div>
+        )}
+        {maxPlayers > 1 && (
+          <div className="mt-4 flex items-center justify-between gap-4 rounded-2xl border border-white/10 px-4 py-3">
+            <div className="min-w-0">
+              <p className="text-[14px] font-medium text-white">Players</p>
+              <p className="text-xs text-white/50">
+                {players === 1 ? "Just you. Add friends to book as a squad." : consoleSel.stationEach ? `Squad booking: ${players} stations at the same time.` : `Squad booking: ${players} players on one console.`}
+              </p>
+            </div>
+            <Stepper
+              label="Players"
+              value={players}
+              min={1}
+              max={maxPlayers}
+              onChange={(n) => {
+                setFlowError("");
+                setPlayers(n);
+                track("Squad Size Selected", { cafe_id: vendorId, players: n });
+              }}
+            />
           </div>
         )}
       </section>
@@ -457,7 +521,7 @@ export default function CafeBooking({ vendorId, initial = null, cafeUrl = "/book
             {slotError && <Notice>{slotError}</Notice>}
             {!slots && !slotError && <Spinner label="Checking availability" />}
             {slots && !visibleSlots.length && <p className="text-sm text-white/55">No slots left on this day. Try another date.</p>}
-            {slots && visibleSlots.length > 0 && <SlotScroller slots={visibleSlots} picked={picked} onToggle={toggleSlot} />}
+            {slots && visibleSlots.length > 0 && <SlotScroller slots={visibleSlots} need={need} picked={picked} onToggle={toggleSlot} />}
             {picked.length >= MAX_SLOTS && <p className="mt-3 text-xs text-white/50">You can book up to {MAX_SLOTS} slots at once.</p>}
           </div>
         </section>
@@ -480,13 +544,30 @@ export default function CafeBooking({ vendorId, initial = null, cafeUrl = "/book
               })}
             </ul>
             <div className="mt-4 space-y-1.5 border-t border-white/[0.06] pt-4 text-sm">
-              {quote?.discount > 0 && <div className="flex justify-between text-emerald-300"><span>Discount</span><span>−{inr(quote.discount)}</span></div>}
+              {quote?.controllers > 0 && <div className="flex justify-between text-white/75"><span>Extra controllers</span><span>{inr(quote.controllers)}</span></div>}
+              {quote?.foodTotal > 0 && <div className="flex justify-between text-white/75"><span>Food and drinks</span><span>{inr(quote.foodTotal)}</span></div>}
+              {quote?.discount > 0 && <div className="flex justify-between text-emerald-300"><span>{players > 1 ? "Squad discount" : "Discount"}</span><span>−{inr(quote.discount)}</span></div>}
               {quote?.appFee > 0 && <div className="flex justify-between text-white/55"><span>Platform fee</span><span>{inr(quote.appFee)}</span></div>}
               <div className="flex justify-between text-lg font-semibold text-white">
                 <span>Total</span>
                 <span>{quoting || !quote ? "…" : inr(quote.total)}</span>
               </div>
             </div>
+
+            {menu?.length > 0 && (
+              <div className="mt-6 rounded-2xl border border-white/10 px-4 py-3">
+                <button type="button" aria-expanded={showFood} disabled={!canAddFood} onClick={() => setShowFood((x) => !x)} className="flex w-full items-center justify-between gap-3 text-left">
+                  <span>
+                    <span className="block text-[14px] font-medium text-white">Add food and drinks</span>
+                    <span className="block text-xs text-white/50">
+                      {!canAddFood ? "Pay online or from your wallet to add food now." : food.length ? `${food.reduce((n, f) => n + f.qty, 0)} added` : "Paid with your booking."}
+                    </span>
+                  </span>
+                  <ChevronRight className={cx("h-4 w-4 shrink-0 text-white/40 transition", showFood && canAddFood && "rotate-90")} aria-hidden />
+                </button>
+                {showFood && canAddFood && <FoodMenu menu={menu} error={menuError} cart={cart} onChange={setCart} className="mt-3 max-h-[320px] overflow-y-auto pr-1" />}
+              </div>
+            )}
 
             <Label className="mt-6">Pay with</Label>
             <div className="mt-3 grid gap-2" role="radiogroup" aria-label="Payment method">
@@ -513,12 +594,13 @@ export default function CafeBooking({ vendorId, initial = null, cafeUrl = "/book
             </div>
             {payments && !methodOptions.length && <p className="mt-2 text-xs text-amber-200">This cafe isn&apos;t taking online bookings right now. Book in the Hash app or at the cafe.</p>}
             {walletShort && <p className="mt-2 text-xs text-amber-200">Not enough wallet balance. Choose another method.</p>}
+            {walletUneven && <p className="mt-2 text-xs text-amber-200">Hash Wallet pays whole rupees only. Choose online payment for this total.</p>}
             {flowError && <div className="mt-4"><Notice>{flowError}</Notice></div>}
             <Button
               size="lg"
               className="mt-5 w-full"
               loading={busy}
-              disabled={!quote || quoting || !quote.allBookable || walletShort || !ready || (payments && !methodOptions.length)}
+              disabled={!quote || quoting || !quote.allBookable || walletShort || walletUneven || !ready || (payments && !methodOptions.length)}
               onClick={onBook}
             >
               {!user ? `Sign in to book${quote ? ` · ${inr(quote.total)}` : ""}` : method === "online" ? `Pay ${quote ? inr(quote.total) : ""}` : method.startsWith("pass:") ? "Book with my pass" : "Confirm booking"}
@@ -535,7 +617,7 @@ export default function CafeBooking({ vendorId, initial = null, cafeUrl = "/book
  * Day-part tabs over a sideways scroller of slots, in time order from now.
  * Two rows on wide cards keep many slots compact without a long grid.
  */
-function SlotScroller({ slots, picked, onToggle }) {
+function SlotScroller({ slots, need, picked, onToggle }) {
   const parts = DAY_PARTS.map((p) => ({ ...p, list: slots.filter((x) => dayPart(x.start) === p.id) })).filter((p) => p.list.length);
   const firstOpen = parts.find((p) => p.list.some((x) => x.available)) || parts[0];
   const [partId, setPartId] = useState(firstOpen?.id);
@@ -552,6 +634,11 @@ function SlotScroller({ slots, picked, onToggle }) {
     if (!parts.some((p) => p.id === partId)) setPartId(firstOpen?.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slots]);
+  // A bigger squad can empty the open part of the day: move to one that still fits.
+  useEffect(() => {
+    if (!part?.list.some((x) => x.available)) setPartId(firstOpen?.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [need]);
   useEffect(() => {
     scroller.current?.scrollTo({ left: 0 });
     measure();

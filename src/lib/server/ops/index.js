@@ -3,6 +3,7 @@ import { authOps } from "./auth";
 import { bookingOps } from "./booking";
 import { storeOps } from "./store";
 import { accountOps } from "./account";
+import { foodOps } from "./food";
 import { isClientEvent, sanitizeProps } from "@/lib/server/analytics";
 import { v } from "@/lib/server/validate";
 
@@ -26,7 +27,7 @@ const analyticsOps = {
   },
 };
 
-export const OPS = { ...authOps, ...bookingOps, ...storeOps, ...accountOps, ...analyticsOps };
+export const OPS = { ...authOps, ...bookingOps, ...storeOps, ...accountOps, ...foodOps, ...analyticsOps };
 
 export function resolveOp(name) {
   const op = v.str(name, "op", { max: 40, pattern: /^[a-z]+(\.[a-zA-Z]+)+$/ });

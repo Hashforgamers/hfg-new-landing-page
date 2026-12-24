@@ -13,13 +13,16 @@ function openNow(cafe) {
   const now = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date());
   const o = cafe.opens.slice(0, 5);
   const c = cafe.closes.slice(0, 5);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+  // On its weekly day off only last night's hours past midnight still count.
+  if (cafe.closedOn === today) return o > c && now < c;
   return o <= c ? now >= o && now < c : now >= o || now < c;
 }
 
 /** "Open now" / "Closed now", worked out in the browser (IST) so cached pages stay right. */
-export function OpenBadge({ opens, closes }) {
+export function OpenBadge({ opens, closes, closedOn }) {
   const [open, setOpen] = useState(null);
-  useEffect(() => setOpen(openNow({ opens, closes })), [opens, closes]);
+  useEffect(() => setOpen(openNow({ opens, closes, closedOn })), [opens, closes, closedOn]);
   if (open === null) return null;
   return (
     <span className={cx("inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium", open ? "bg-emerald-500/15 text-emerald-200" : "bg-white/[0.06] text-white/60")}>
@@ -117,7 +120,7 @@ export default function CafeDirectory({ cafes }) {
     return cafes.filter((c) => {
       if (area && c.state !== area) return false;
       if (!q) return true;
-      return [c.name, c.area, c.addressLine, c.pincode].join(" ").toLowerCase().includes(q);
+      return [c.name, c.area, c.addressLine, c.pincode, ...(c.games || [])].join(" ").toLowerCase().includes(q);
     });
   }, [cafes, query, area]);
 
@@ -140,7 +143,7 @@ export default function CafeDirectory({ cafes }) {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search by cafe, area or pincode"
+            placeholder="Search by cafe, game, area or pincode"
             className="w-full rounded-full border border-white/10 bg-white/[0.05] py-3.5 pl-11 pr-5 text-[15px] text-white outline-none transition placeholder:text-white/35 focus:border-white/40"
           />
         </label>
@@ -173,7 +176,7 @@ export default function CafeDirectory({ cafes }) {
         </ul>
       ) : (
         <div className="mt-4">
-          <Empty title="No cafes match that search">Try a different area or pincode.</Empty>
+          <Empty title="No cafes match that search">Try a different game, area or pincode.</Empty>
         </div>
       )}
     </div>

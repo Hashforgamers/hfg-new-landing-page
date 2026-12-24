@@ -54,6 +54,7 @@ const env = {
 // Secure flag (the server-side attributes are asserted separately).
 let jar = new Map();
 let originHeader = ORIGIN;
+let clientIp = "";
 const realFetch = globalThis.fetch;
 const setCookieLog = [];
 globalThis.fetch = async (url, init = {}) => {
@@ -61,6 +62,7 @@ globalThis.fetch = async (url, init = {}) => {
   const headers = new Headers(init.headers || {});
   if (String(full).startsWith(BASE)) {
     if (originHeader) headers.set("Origin", originHeader);
+    if (clientIp) headers.set("X-Forwarded-For", clientIp);
     if (jar.size) headers.set("Cookie", [...jar].map(([k, v]) => `${k}=${v}`).join("; "));
   }
   const { keepalive, credentials, ...rest } = init;
@@ -423,6 +425,118 @@ try {
     assert.equal(mock.calls.filter((c) => c.path === "/api/bookings/confirm").length, confirmsBefore);
     assert.equal(mock.calls.filter((c) => c.path === "/api/bookings").pop().body.is_pay_at_cafe, true);
   });
+
+  // ------------------------------------------------- squads, food, retries
+  // A second player on another connection, so the per-player limits don't get in the way.
+  const firstPlayer = jar;
+  jar = new Map([...jar].filter(([k]) => !k.includes("hfg_auth")));
+  clientIp = "203.0.113.9";
+  await secureCall("auth.login", { idToken: firebaseIdToken({ uid: "fid-new-user-9" }) });
+  const lastCall = (p) => mock.calls.filter((c) => c.path === p).pop();
+  const online = (args) => secureCall("booking.create", { vendorId: 7, gameId: 57, date: tomorrow, slotIds: [1], paymentMethod: "online", ...args });
+  let paySeq = 0;
+  const pay = (r, op = "booking.confirmPayment") => {
+    const paymentId = `pay_extra${++paySeq}`;
+    return secureCall(op, { intent: r.intent, razorpay: { paymentId, orderId: r.checkout.orderId, signature: rzpSignature(r.checkout.orderId, paymentId) } });
+  };
+
+  await test("consoles say how many can play together", async () => {
+    const { consoles } = await secureCall("cafes.detail", { vendorId: 7 });
+    assert.deepEqual(consoles.map((c) => [c.name, c.maxPlayers, c.stationEach]), [["PS5", 4, false], ["PC", 3, true]]);
+  });
+
+  await test("a PC squad with food: same squad and food in quote, hold and confirm", async () => {
+    const food = [{ id: 11, qty: 2 }];
+    const q = await secureCall("booking.quote", { vendorId: 7, gameId: 57, date: tomorrow, slotIds: [1], players: 3, food });
+    assert.deepEqual([q.breakdown[0].amount, q.discount, q.foodTotal, q.total], [300, 30, 199, 469]);
+    const r = await online({ players: 3, food });
+    assert.equal(r.checkout.amount, 46900);
+    const squad = { enabled: true, player_count: 3, members: [] };
+    assert.deepEqual(lastCall("/api/bookings").body.squad_details, squad);
+    assert.equal((await pay(r)).status, "confirmed");
+    assert.deepEqual(lastCall("/api/bookings/confirm").body.squad_details, squad);
+    assert.deepEqual(lastCall("/api/bookings/confirm").body.extra_services, [{ item_id: 11, quantity: 2 }]);
+    const { bookings } = await secureCall("bookings.mine");
+    const mine = bookings.find((b) => b.food.length);
+    assert.deepEqual(mine.food, [{ name: "Fries", qty: 2, total: 199 }]);
+    assert.equal(mine.accessCode, "HX42");
+    assert.equal(mine.foodOrder, "pay");
+  });
+
+  await test("a console squad pays for its extra controllers", async () => {
+    const q = await secureCall("booking.quote", { vendorId: 7, gameId: 55, date: tomorrow, slotIds: [1], players: 2 });
+    assert.deepEqual([q.controllers, q.total], [50, 200]);
+  });
+
+  await test("combinations the backend can't take are refused before slots are held", async () => {
+    const holds = mock.calls.filter((c) => c.path === "/api/bookings").length;
+    const refused = (args) => assert.rejects(() => online(args), (e) => e.status === 400);
+    await refused({ players: 2, paymentMethod: "pass", userPassId: 1 });
+    await refused({ food: [{ id: 11, qty: 2 }], paymentMethod: "pay_at_cafe" });
+    await refused({ food: [{ id: 11, qty: 1 }], paymentMethod: "wallet" }); // 199.50 from a whole-rupee wallet
+    await refused({ food: [{ id: 11, qty: 1 }, { id: 11, qty: 1 }] });
+    await refused({ food: [{ id: 11, qty: -1 }] });
+    assert.equal(mock.calls.filter((c) => c.path === "/api/bookings").length, holds);
+  });
+
+  await test("a lost confirm reply is repeated with the same payment", async () => {
+    const r = await online();
+    mock.state.confirmFailures.push([502, { message: "Bad gateway" }]);
+    const before = mock.calls.filter((c) => c.path === "/api/bookings/confirm").length;
+    assert.equal((await pay(r)).status, "confirmed");
+    const sent = mock.calls.filter((c) => c.path === "/api/bookings/confirm").slice(before);
+    assert.equal(sent.length, 2);
+    assert.deepEqual(sent[0].body, sent[1].body);
+  });
+
+  await test("paid too late: the player hears about the refund, not 'try again'", async () => {
+    const r = await online();
+    mock.state.confirmFailures.push([409, { message: "taken", code: "slot_taken_after_payment" }]);
+    const res = await pay(r);
+    assert.equal(res.status, "slot_taken");
+    assert.match(res.message, /refund/);
+    assert.match(res.paymentId, /^pay_/);
+  });
+
+  await test("food for an upcoming booking is priced from the menu and paid now", async () => {
+    const { categories } = await secureCall("food.menu", { vendorId: 7 });
+    assert.deepEqual(categories.map((c) => [c.name, c.items.length]), [["Snacks", 2]]);
+    const { bookings } = await secureCall("bookings.mine");
+    const b = bookings.find((x) => x.foodOrder === "pay");
+    const r = await secureCall("food.checkout", { vendorId: 7, bookingId: b.id, items: [{ id: 12, qty: 1 }, { id: 11, qty: 2 }] });
+    assert.equal(r.checkout.amount, 27900);
+    const order = lastCall("/api/create_order").body;
+    assert.match(order.receipt, new RegExp(`^meal_${b.id}_\\d{13}$`), "the app's receipt");
+    assert.deepEqual(Object.keys(order).sort(), ["amount", "currency", "receipt"]);
+    assert.equal((await pay(r, "food.confirmPayment")).status, "added");
+    assert.deepEqual(lastCall(`/api/booking/${b.id}/add-meals`).body, { meals: [{ menu_item_id: 12, quantity: 1 }, { menu_item_id: 11, quantity: 2 }], settle_on_release: false, mode_of_payment: "payment_gateway" });
+    await assert.rejects(() => secureCall("food.checkout", { vendorId: 7, bookingId: b.id, items: [{ id: 999, qty: 1 }] }), (e) => e.status === 400);
+    const again = await secureCall("food.checkout", { vendorId: 7, bookingId: b.id, items: [{ id: 12, qty: 1 }] });
+    mock.state.mealFailures.push([500, { message: "x" }]);
+    const res = await pay(again, "food.confirmPayment");
+    assert.equal(res.status, "needs_attention");
+    assert.match(res.message, /Payment ID: pay_/);
+  });
+
+  await test("food during a session goes on its bill", async () => {
+    const { id } = (await secureCall("bookings.mine")).bookings.find((x) => x.foodOrder === "pay");
+    const b = mock.state.bookings.get(id);
+    b.status = "checked_in";
+    assert.equal((await secureCall("bookings.mine")).bookings.find((x) => x.id === id).foodOrder, "bill");
+    assert.equal((await secureCall("food.addToBill", { bookingId: id, items: [{ id: 12, qty: 1 }] })).status, "added");
+    assert.deepEqual(lastCall(`/api/booking/${id}/add-meals`).body, { meals: [{ menu_item_id: 12, quantity: 1 }], settle_on_release: true, mode_of_payment: "pending" });
+    b.status = "confirmed";
+    await assert.rejects(() => secureCall("food.addToBill", { bookingId: 1, items: [{ id: 12, qty: 1 }] }), (e) => e.status === 403);
+  });
+
+  await test("shared app links open the cafe's booking page", async () => {
+    const at = async (p) => (await realFetch(`${BASE}${p}`, { redirect: "manual" })).headers.get("location");
+    assert.match(await at("/cafe/7"), /\/book\/neon-arena-bandra-7$/);
+    assert.match(await at("/cafe/999"), /\/book$/);
+  });
+
+  jar = firstPlayer;
+  clientIp = "";
 
   await test("my bookings lists the user's bookings", async () => {
     const { bookings } = await secureCall("bookings.mine");

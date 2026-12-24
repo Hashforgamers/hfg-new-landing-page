@@ -182,7 +182,7 @@ export default async function CafePage({ params, searchParams }) {
                   <Clock className="h-4 w-4 text-white/40" aria-hidden /> {fmtTime(cafe.opens)} – {fmtTime(cafe.closes)}
                 </span>
               )}
-              <OpenBadge opens={cafe.opens} closes={cafe.closes} />
+              <OpenBadge opens={cafe.opens} closes={cafe.closes} closedOn={cafe.closedOn} />
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -239,6 +239,17 @@ export default async function CafePage({ params, searchParams }) {
                       </li>
                     );
                   })}
+                </ul>
+              </section>
+            )}
+
+            {cafe.games?.length > 0 && (
+              <section aria-labelledby="games-title">
+                <h2 id="games-title" className="text-xl font-semibold tracking-tight text-white">Games you can play</h2>
+                <ul className="mt-4 flex flex-wrap gap-2">
+                  {cafe.games.map((g) => (
+                    <li key={g} className="rounded-full border border-white/10 px-3.5 py-1.5 text-sm text-white/80">{g}</li>
+                  ))}
                 </ul>
               </section>
             )}

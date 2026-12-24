@@ -66,6 +66,8 @@ function medusaJwt(actorId) {
   return `${b64u(JSON.stringify({ alg: "HS256" }))}.${b64u(JSON.stringify({ actor_id: actorId, exp: now + 3600 }))}.sig`;
 }
 
+const MOCK_MENU = { 11: { name: "Fries", price: 99.5 }, 12: { name: "Cold coffee", price: 80 } };
+
 const MOCK_PASSES = [
   { id: 41, name: "Neon Monthly", price: 249, days_valid: 30, description: "Unlimited play at Neon Arena for 30 days.", pass_type: "cafe", vendor_id: 7, vendor_name: "Neon Arena", vendor_images: [{ url: "https://res.cloudinary.com/x/neon1.jpg" }], pass_mode: "date_based", total_hours: null },
   { id: 42, name: "Hash Weekender", price: 699, days_valid: 7, description: "Play at any Hash cafe for a week.", pass_type: "global", vendor_id: null, vendor_name: null, vendor_images: [], pass_mode: "date_based", total_hours: null },
@@ -86,6 +88,8 @@ export function createMockBackends() {
     medusaOrders: new Map(),
     passes: [], // owned passes
     nextPassId: 300,
+    confirmFailures: [], // [status, body] answers the next confirms give instead of working
+    mealFailures: [],
     txns: [],
     credited: new Set(),
   };
@@ -232,6 +236,8 @@ export function createMockBackends() {
             amenities: [{ name: "AC", available: true }],
             images: process.env.MOCK_RICH ? [1, 2, 3, 4, 5, 6].map((i) => ({ url: `https://res.cloudinary.com/x/neon${i}.jpg` })) : [{ url: "https://res.cloudinary.com/x/neon.jpg" }],
             accepted_payment_methods: { pay_in_cafe: true, hash_global_pass: true, cafe_specific_pass: true },
+            games: ["FC 26", "Valorant"],
+            closed_today: false,
           },
           ...(process.env.MOCK_RICH ? RICH_CAFES : []),
         ],
@@ -247,10 +253,26 @@ export function createMockBackends() {
     }
     if ((match = m(/^\/api\/games\/vendor\/(\d+)$/))) {
       return send(200, {
-        games: [{ id: 55, game_name: "ps5", total_slots: 4, single_slot_price: 150 }],
+        games: [{ id: 55, game_name: "ps5", total_slots: 4, single_slot_price: 150 }, { id: 57, game_name: "pc", total_slots: 3, single_slot_price: 100 }],
         shop_open: true,
-        console_types: [{ console_slug: "ps5", console_display_name: "PS5", bookable: true, available_game_id: 55, inventory_count: 4, family: "console" }],
+        console_types: [
+          { console_slug: "ps5", console_display_name: "PS5", bookable: true, available_game_id: 55, inventory_count: 4, family: "console", input_mode: "controller", supports_multiplayer: true, default_capacity: 4 },
+          { console_slug: "pc", console_display_name: "PC", bookable: true, available_game_id: 57, inventory_count: 3, family: "computer", input_mode: "keyboard_mouse", supports_multiplayer: true, default_capacity: 1 }],
       });
+    }
+    if (m(/^\/api\/vendor\/\d+\/squad-pricing-policy$/)) return send(200, { success: true, platform_rules: { pc: { max_players: 10 }, ps: { max_players: 4 } } });
+    if (m(/^\/api\/vendor\/\d+\/extraService$/)) {
+      return send(200, { categories: [{ id: 1, name: "Snacks", menus: [{ id: 11, name: "Fries", price: 99.5, description: "" }, { id: 12, name: "Cold coffee", price: 80 }] }, { id: 2, name: "Empty", menus: [] }] });
+    }
+    if ((match = m(/^\/api\/booking\/(\d+)\/add-meals$/))) {
+      const uid = userFromHfg(req.headers.authorization);
+      const b = state.bookings.get(Number(match[1]));
+      if (!uid) return send(401, { message: "Missing token" });
+      if (!b || b.uid !== uid) return send(403, { success: false, code: "not_your_booking", message: "You can order food only for your own booking." });
+      if (state.mealFailures.length) return send(...state.mealFailures.shift());
+      const total = body.meals.reduce((t, x) => t + MOCK_MENU[x.menu_item_id].price * x.quantity, 0);
+      b.food = [...(b.food || []), ...body.meals.map((x) => ({ id: x.menu_item_id, name: MOCK_MENU[x.menu_item_id].name, quantity: x.quantity, total_price: MOCK_MENU[x.menu_item_id].price * x.quantity }))];
+      return send(200, { success: true, total_meals_cost: total });
     }
     if ((match = m(/^\/api\/getSlots\/vendor\/(\d+)\/game\/(\d+)\/(\d{8})$/))) {
       return send(200, {
@@ -271,13 +293,20 @@ export function createMockBackends() {
       });
     }
     if (path === "/api/bookings/pricing-preview") {
+      // PC squads pay per PC with 10% off; a console squad pays for extra controllers.
       const ids = body.slot_id || [];
+      const pc = body.game_id === 57;
+      const players = body.squad_details?.enabled ? body.squad_details.player_count : 1;
+      const base = pc ? 100 * players : 150;
+      const off = pc && players > 1 ? base * 0.1 : 0;
+      const controllers = pc ? 0 : 50 * (players - 1);
+      const meals = (body.selected_meals || []).reduce((t, x) => t + MOCK_MENU[x.menu_item_id].price * x.quantity, 0);
       return send(200, {
         success: true,
-        matched_game_id: 55,
-        matched_game_name: "ps5",
-        slot_breakdown: ids.map((id) => ({ slot_id: id, start_time: "22:00:00", end_time: "23:00:00", slot_final_amount: 150, can_book: true })),
-        pricing_engine: { slot_base_total: 150 * ids.length, final_amount: 150 * ids.length, app_fee_amount: 0, squad_discount_amount: 0 },
+        matched_game_id: body.game_id,
+        matched_game_name: pc ? "pc" : "ps5",
+        slot_breakdown: ids.map((id) => ({ slot_id: id, start_time: "22:00:00", end_time: "23:00:00", slot_base_price: base, slot_final_amount: base - off, can_book: true })),
+        pricing_engine: { slot_base_total: base * ids.length, final_amount: (base - off) * ids.length + controllers + meals, app_fee_amount: 0, squad_discount_amount: off * ids.length, extra_controller_total: controllers, meals_total: meals },
       });
     }
     if (req.method === "POST" && path === "/api/bookings") {
@@ -308,6 +337,7 @@ export function createMockBackends() {
     if (path === "/api/bookings/confirm") {
       const uid = userFromHfg(req.headers.authorization);
       if (!uid) return send(401, { message: "Token expired" });
+      if (state.confirmFailures.length) return send(...state.confirmFailures.shift());
       if (body.payment_mode === "wallet") {
         if (state.walletBalance < 150 * body.booking_id.length) return send(400, { message: "Insufficient wallet balance" });
         state.walletBalance -= 150 * body.booking_id.length;
@@ -318,6 +348,8 @@ export function createMockBackends() {
         b.status = "confirmed";
         b.hasTxn = true;
         b.mode = body.payment_mode;
+        b.code = "HX42";
+        b.food = (body.extra_services || []).map((x) => ({ id: x.item_id, name: MOCK_MENU[x.item_id].name, quantity: x.quantity, total_price: MOCK_MENU[x.item_id].price * x.quantity }));
       }
       return send(200, { message: "confirmed" });
     }
@@ -339,7 +371,9 @@ export function createMockBackends() {
         book_date: b.hasTxn ? b.date : null,
         slot_date: b.date || null,
         created_at: "2026-11-25T10:00:00",
-        slot: { gaming_type_id: { game_id: 55, vendor_id: 7, game_name: "ps5", single_slot_price: 150, cafe_name: null }, time: { start_time: "22:00:00", end_time: "23:00:00" } },
+        access_code: b.code || null,
+        extra_services: b.food || [],
+        slot: { gaming_type_id: { game_id: 55, vendor_id: 7, game_name: "ps5", single_slot_price: 150, cafe_name: { id: 7, cafe_name: "Neon Arena" } }, time: { start_time: "22:00:00", end_time: "23:00:00" } },
       }));
       if (process.env.MOCK_RICH) {
         mine.push(
