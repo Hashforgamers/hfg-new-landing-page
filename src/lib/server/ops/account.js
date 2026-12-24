@@ -81,7 +81,7 @@ function shapeBooking(row, cafes) {
   return {
     id: Number(row.booking_id),
     cafeId: vendorId,
-    cafeName: cafe?.name || game.cafe_name || "Gaming cafe",
+    cafeName: cafe?.name || game.cafe_name?.cafe_name || "Gaming cafe",
     cafeImage: cafe?.images?.[0] || "",
     cafeArea: cafe?.area || "",
     cafeHref: cafe ? cafePath(cafe) : "",
@@ -96,6 +96,11 @@ function shapeBooking(row, cafes) {
     end,
     amount: Number(game.single_slot_price) || 0,
     mode: row.booking_mode === "private" ? "Private room" : "",
+    // The cafe asks for this code at the counter, like in the app.
+    accessCode: upcoming && ["confirmed", "booked", "checked_in", "in_progress"].includes(status.key) ? String(row.access_code || "") : "",
+    food: (row.extra_services || []).map((x) => ({ name: String(x.name || "Item"), qty: Number(x.quantity) || 1, total: Number(x.total_price) || 0 })),
+    // Food goes on the bill of a running session, or is paid now for an upcoming one.
+    foodOrder: !vendorId ? "" : ["checked_in", "in_progress"].includes(status.key) ? "bill" : upcoming && ["confirmed", "booked"].includes(status.key) ? "pay" : "",
     status,
     incomplete: INCOMPLETE.has(status.key) || (over && !["confirmed", "booked", "checked_in", "in_progress", "completed"].includes(status.key) && status.tone === "muted"),
   };

@@ -9,6 +9,8 @@ import { track } from "@/lib/analytics-client";
 import { useAuth, useRequireLogin } from "./PlayShell";
 import { Button, Empty, Notice, Panel, SecureBadge, Spinner, cx, formatTime, inr } from "./ui";
 import { PassCatalog } from "./PassShop";
+import BookingFood from "./BookingFood";
+import InviteFriends from "./InviteFriends";
 
 const TABS = [
   { id: "bookings", label: "Bookings", icon: CalendarDays },
@@ -64,6 +66,7 @@ function mergeVisits(list) {
       prev.ids.push(b.id);
       prev.end = mins(b.end) > mins(prev.end) ? b.end : prev.end;
       prev.amount += b.amount;
+      prev.food = [...prev.food, ...b.food];
       continue;
     }
     out.push({ ...b, ids: [b.id] });
@@ -82,7 +85,7 @@ function dayHeading(iso, today) {
   return fmtDate(iso, sameYear ? { weekday: "long", day: "numeric", month: "long" } : { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 }
 
-function VisitCard({ b }) {
+function VisitCard({ b, onRefresh }) {
   const [open, setOpen] = useState(false);
   const time = b.start ? `${formatTime(b.start)}${b.end ? ` – ${formatTime(b.end)}` : ""}` : "";
   const slots = b.ids.length;
@@ -121,6 +124,22 @@ function VisitCard({ b }) {
             <div><dt className="text-white/40">{slots > 1 ? "Booking IDs" : "Booking ID"}</dt><dd className="mt-0.5 break-all text-white">{b.ids.map((id) => `#${id}`).join(", ")}</dd></div>
             {b.cafeAddress && <div className="col-span-2 sm:col-span-4"><dt className="text-white/40">Address</dt><dd className="mt-0.5 text-white/80">{b.cafeAddress}</dd></div>}
           </dl>
+          {b.accessCode && (
+            <div className="mt-4 flex items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3">
+              <span className="text-white/60">Entry code to show at the counter</span>
+              <span className="font-mono text-lg font-semibold tracking-[0.18em] text-white">{b.accessCode}</span>
+            </div>
+          )}
+          {b.food.length > 0 && (
+            <div className="mt-4">
+              <p className="text-white/40">Food and drinks</p>
+              <ul className="mt-1 space-y-1">
+                {b.food.map((f, i) => (
+                  <li key={`${f.name}-${i}`} className="flex justify-between gap-4 text-white/80"><span>{f.name} × {f.qty}</span><span>{inr(f.total)}</span></li>
+                ))}
+              </ul>
+            </div>
+          )}
           {b.status.key === "pending_acceptance" && b.upcoming && <p className="mt-3 rounded-xl bg-amber-500/10 px-3 py-2 text-amber-100/90">The cafe still has to accept this booking. You pay at the cafe after you play.</p>}
           {!b.dateKnown && b.date && <p className="mt-3 text-[12px] text-white/35">Date shown is when you booked; the cafe confirms the slot day.</p>}
           <div className="mt-4 flex flex-wrap gap-2">
@@ -128,6 +147,15 @@ function VisitCard({ b }) {
               <a href={b.directions} target="_blank" rel="noopener noreferrer" onClick={() => track("Booking Directions Clicked", {})} className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-[13px] font-semibold text-black hover:bg-[#ff9a3d]">
                 <Navigation className="h-3.5 w-3.5" aria-hidden /> Get directions
               </a>
+            )}
+            {b.foodOrder && <BookingFood booking={b} onDone={onRefresh} />}
+            {b.upcoming && b.cafeHref && (
+              <InviteFriends
+                cafeName={b.cafeName}
+                when={[b.date && fmtDate(b.date), b.start && formatTime(b.start)].filter(Boolean).join(", ")}
+                path={b.cafeHref}
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-4 py-2 text-[13px] font-semibold text-white hover:border-white/40"
+              />
             )}
             {b.cafeHref && (
               <Link href={b.cafeHref} onClick={() => track("Book Again Clicked", { status: b.status.key })} className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-4 py-2 text-[13px] font-semibold text-white hover:border-white/40">
@@ -154,7 +182,7 @@ function pastBucket(b) {
   return "other";
 }
 
-function Bookings({ data }) {
+function Bookings({ data, onRefresh }) {
   const [view, setView] = useState("upcoming");
   const [filter, setFilter] = useState("all");
   const [cafe, setCafe] = useState("all");
@@ -241,7 +269,7 @@ function Bookings({ data }) {
                 <CalendarDays className="h-3.5 w-3.5" aria-hidden /> {dayHeading(day.date, data.today)}
               </h4>
               <ul className="grid gap-2.5">
-                {day.items.map((b) => <VisitCard key={b.ids.join("-")} b={b} />)}
+                {day.items.map((b) => <VisitCard key={b.ids.join("-")} b={b} onRefresh={onRefresh} />)}
               </ul>
             </section>
           ))}
@@ -263,7 +291,7 @@ function Bookings({ data }) {
             <>
               <p className="mt-2 text-xs text-white/40">Payment wasn&apos;t finished or the cafe didn&apos;t accept in time, so no slot was held and nothing was charged.</p>
               <ul className="mt-3 grid gap-2.5 opacity-70">
-                {groups.incomplete.slice(0, 30).map((b) => <VisitCard key={b.ids.join("-")} b={b} />)}
+                {groups.incomplete.slice(0, 30).map((b) => <VisitCard key={b.ids.join("-")} b={b} onRefresh={onRefresh} />)}
               </ul>
             </>
           )}
@@ -581,7 +609,7 @@ export default function AccountView() {
             <Notice action={<Button variant="subtle" onClick={loadAll}>Retry</Button>}>{error}</Notice>
           </div>
         )}
-        {tab === "bookings" && <Bookings data={bookings} />}
+        {tab === "bookings" && <Bookings data={bookings} onRefresh={() => secureCall("bookings.mine").then(setBookings).catch(() => {})} />}
         {tab === "wallet" && <WalletTab wallet={wallet} onRefresh={() => secureCall("wallet.summary").then(setWallet).catch(() => {})} />}
         {tab === "passes" && (
           <PassesTab

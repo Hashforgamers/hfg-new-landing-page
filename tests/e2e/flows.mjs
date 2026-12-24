@@ -20,12 +20,15 @@ const root = path.resolve(here, "../..");
 const out = path.resolve(process.argv[2] || "/tmp/flows");
 const only = process.argv[3] ? process.argv[3].split(",") : null;
 fs.mkdirSync(out, { recursive: true });
-const BASE = "http://localhost:3100";
+// Other ports let two runs (say phone and desktop) go side by side.
+const PORT = process.env.WEB_PORT || "3100";
+const MOCK_PORT = Number(process.env.MOCK_PORT || 4010);
+const BASE = `http://localhost:${PORT}`;
 
 const privateKey = crypto.createPrivateKey(process.env.TEST_IDENTITY_PEM);
 const cookieKeys = `c1:${crypto.randomBytes(32).toString("base64")}`;
 const mock = createMockBackends();
-await new Promise((r) => mock.server.listen(4010, r));
+await new Promise((r) => mock.server.listen(MOCK_PORT, r));
 const env = {
   ...process.env,
   NODE_ENV: "production",
@@ -33,19 +36,19 @@ const env = {
   HFG_SECURE_TICKET_KEYS: `t1:${crypto.randomBytes(32).toString("base64")}`,
   HFG_SESSION_COOKIE_KEYS: cookieKeys,
   HFG_ALLOWED_ORIGINS: BASE,
-  HFG_USER_ONBOARD_URL: "http://localhost:4010",
-  HFG_BOOKING_URL: "http://localhost:4010",
-  HFG_VENDOR_URL: "http://localhost:4010",
-  HASH_MEDUSA_URL: "http://localhost:4010",
+  HFG_USER_ONBOARD_URL: `http://localhost:${MOCK_PORT}`,
+  HFG_BOOKING_URL: `http://localhost:${MOCK_PORT}`,
+  HFG_VENDOR_URL: `http://localhost:${MOCK_PORT}`,
+  HASH_MEDUSA_URL: `http://localhost:${MOCK_PORT}`,
   FIREBASE_PROJECT_ID: PROJECT_ID,
   HFG_ALLOW_TEST_OVERRIDES: "true",
-  FIREBASE_JWKS_URL_OVERRIDE: "http://localhost:4010/jwks",
+  FIREBASE_JWKS_URL_OVERRIDE: `http://localhost:${MOCK_PORT}/jwks`,
   RAZORPAY_KEY_ID: "rzp_test_key",
   HFG_SERVICE_JWT_SECRET: BACKEND_JWT_SECRET,
   WALLET_CREDIT_INTERNAL_TOKEN: "test-credit-token",
   HFG_SERVICE_PUBLIC_KEY: BACKEND_PUBLIC_PEM,
 };
-const web = spawn(path.join(root, "node_modules/.bin/next"), ["start", "-p", "3100"], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });
+const web = spawn(path.join(root, "node_modules/.bin/next"), ["start", "-p", PORT], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });
 let serverLog = "";
 web.stdout.on("data", (d) => (serverLog += d));
 web.stderr.on("data", (d) => (serverLog += d));
@@ -264,9 +267,32 @@ try {
     await aside.scrollIntoViewIfNeeded();
     await shot("booking-confirmed", { full: false });
 
+    // ---- A PC squad with food, paid online
+    await go("/book/7");
+    await click(aside.getByRole("button", { name: /PC/ }));
+    await click(aside.getByRole("button", { name: tomorrowLabel }));
+    await click(aside.getByRole("button", { name: "More: Players" }));
+    await click(aside.getByRole("button", { name: "More: Players" }));
+    await page.waitForTimeout(800);
+    await click(aside.locator("section[aria-label='Date and time'] .grid button:not([disabled])"));
+    await page.waitForTimeout(900);
+    await click(aside.getByRole("button", { name: /Add food and drinks/ }));
+    await click(aside.getByRole("button", { name: "More: Fries" }));
+    await page.waitForTimeout(1200);
+    await shot("squad-and-food");
+    await click(aside.getByRole("button", { name: /^Pay|Confirm booking/ }));
+    await page.waitForTimeout(2500);
+    await aside.scrollIntoViewIfNeeded();
+    await shot("squad-confirmed", { full: false });
+
     // ---- Account
     await go("/account");
     await page.waitForTimeout(800);
+    await click(page.locator("main button[aria-expanded='false']").filter({ hasText: "Neon Arena" }));
+    await click(page.getByRole("button", { name: "Order food" }));
+    await click(page.getByRole("button", { name: "More: Cold coffee" }));
+    await click(page.getByRole("button", { name: /^Pay · / }));
+    await page.waitForTimeout(2500);
     await shot("account-bookings");
     await go("/account#passes");
     await page.waitForTimeout(900);

@@ -1,6 +1,6 @@
 import "server-only";
 import { upstream, UpstreamError } from "@/lib/server/upstream";
-import { istToday, v } from "@/lib/server/validate";
+import { istToday, v, ValidationError } from "@/lib/server/validate";
 import { openIntent, sealIntent } from "@/lib/secure/server-crypto";
 import { claimOnce } from "@/lib/secure/store";
 import { log } from "@/lib/secure/http";
@@ -94,6 +94,9 @@ export function publicCafe(raw) {
     lng: Number(address.longitude) || null,
     opens: raw.opening_time || null,
     closes: raw.closing_time || null,
+    // The day it stays closed, so a cached page can't carry it into the next one.
+    closedOn: raw.closed_today ? istToday() : null,
+    games: [...new Set((raw.games || []).map((g) => String(g || "").trim()).filter(Boolean))].slice(0, 40),
     amenities: [...new Set((raw.amenities || []).filter((a) => a.available).map((a) => amenityLabel(a.name)).filter(Boolean))].slice(0, 12),
     images: galleryUrls(raw.images),
     payAtCafe: Boolean(raw.accepted_payment_methods?.pay_in_cafe),
@@ -148,12 +151,24 @@ function toCompactDate(isoDate) {
   return isoDate.replaceAll("-", "");
 }
 
-async function quote({ vendorId, gameId, date, slotIds }, requestId) {
+/** What the app sends for a squad. A PC squad takes one PC each; on a console the friends share it. */
+function squadBody(players) {
+  return players > 1 ? { squad_details: { enabled: true, player_count: players, members: [] } } : {};
+}
+
+async function quote({ vendorId, gameId, date, slotIds, players, food }, requestId) {
   // Server-side price: the browser never tells us what to charge. Client
   // controlled fields such as waive_off_amount are deliberately not forwarded.
   const { data } = await upstream("booking", "/api/bookings/pricing-preview", {
     method: "POST",
-    body: { vendor_id: vendorId, game_id: gameId, book_date: date, slot_id: slotIds },
+    body: {
+      vendor_id: vendorId,
+      game_id: gameId,
+      book_date: date,
+      slot_id: slotIds,
+      ...squadBody(players),
+      ...(food.length ? { selected_meals: food.map((f) => ({ menu_item_id: f.id, quantity: f.qty })) } : {}),
+    },
     requestId,
   });
   if (!data?.success) {
@@ -165,7 +180,7 @@ async function quote({ vendorId, gameId, date, slotIds }, requestId) {
     slotId: s.slot_id,
     start: s.start_time,
     end: s.end_time,
-    amount: s.slot_final_amount,
+    amount: s.slot_base_price ?? s.slot_final_amount,
     canBook: s.can_book !== false,
   }));
   const final = Number(data.pricing_engine?.final_amount || 0);
@@ -175,10 +190,22 @@ async function quote({ vendorId, gameId, date, slotIds }, requestId) {
     breakdown,
     subtotal: Number(data.pricing_engine?.slot_base_total || 0),
     discount: Number(data.pricing_engine?.squad_discount_amount || 0),
+    controllers: Number(data.pricing_engine?.extra_controller_total || 0),
+    foodTotal: Number(data.pricing_engine?.meals_total || 0),
+    players,
     appFee: Number(data.pricing_engine?.app_fee_amount || 0),
     total: Math.round(final * 100) / 100,
     allBookable: breakdown.length === slotIds.length && breakdown.every((s) => s.canBook),
   };
+}
+
+/** [{ id, qty }] picked from the cafe's menu. Prices always come from the backend. */
+export function parseFood(value, { required = false } = {}) {
+  if (value == null && !required) return [];
+  if (!Array.isArray(value) || value.length > 20 || (required && !value.length)) throw new ValidationError("Pick at least one item.");
+  const items = value.map((f) => ({ id: v.int(v.object(f, "food").id, "food"), qty: v.int(f.qty, "quantity", { max: 20 }) }));
+  if (new Set(items.map((f) => f.id)).size !== items.length) throw new ValidationError("food has duplicates");
+  return items;
 }
 
 function parseBookingArgs(args) {
@@ -187,6 +214,8 @@ function parseBookingArgs(args) {
     gameId: v.int(args.gameId, "gameId"),
     date: v.bookDate(args.date),
     slotIds: v.intList(args.slotIds, "slotIds", { maxItems: 12 }),
+    players: args.players == null ? 1 : v.int(args.players, "players", { max: 20 }),
+    food: parseFood(args.food),
   };
 }
 
@@ -204,7 +233,10 @@ async function releaseBookings(bookingMap, date, requestId) {
   }
 }
 
-async function confirm(ctx, { bookingIds, paymentMode, paymentId, orderId, date, userPassId }, requestId) {
+const CONFIRM_TRIES = 2;
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function confirm(ctx, { bookingIds, paymentMode, paymentId, orderId, date, userPassId, players = 1, food = [] }, requestId) {
   // Same body as HFG-frontend remote_repo.confirmBooking (+ razorpay_order_id,
   // which the backend accepts and uses to bind the payment to this order).
   // book_date is the booked day, as the app sends it (the pass validity check uses it).
@@ -215,16 +247,51 @@ async function confirm(ctx, { bookingIds, paymentMode, paymentId, orderId, date,
     payment_mode: paymentMode,
     use_pass: Boolean(userPassId),
     user_pass_id: userPassId || null,
+    ...squadBody(players),
+    ...(food.length ? { extra_services: food.map((f) => ({ item_id: f.id, quantity: f.qty })) } : {}),
   };
   if (orderId) body.razorpay_order_id = orderId;
-  const { data } = await upstream("booking", "/api/bookings/confirm", {
-    method: "POST",
-    body,
-    token: hfgToken(ctx),
-    requestId,
-    timeoutMs: 30000,
-  });
-  return data;
+  // The backend answers a repeat of a finished confirm with its result, so a
+  // lost reply is worth one more try. It never books or charges twice.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const { data } = await upstream("booking", "/api/bookings/confirm", {
+        method: "POST",
+        body,
+        token: hfgToken(ctx),
+        requestId,
+        timeoutMs: 20000,
+      });
+      return data;
+    } catch (error) {
+      if (attempt >= CONFIRM_TRIES || !(error instanceof UpstreamError) || error.status < 500) throw error;
+      await pause(1000);
+    }
+  }
+}
+
+/** The Razorpay window's settings for an order of the backend. */
+export function razorpayCheckout(ctx, order, description) {
+  return {
+    key: process.env.RAZORPAY_KEY_ID || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "",
+    orderId: order.id,
+    amount: order.amount,
+    currency: "INR",
+    name: "Hash For Gamers",
+    description,
+    prefill: { name: ctx.session.name || "", email: ctx.session.email || "", contact: ctx.session.phone || "" },
+  };
+}
+
+export function parseRazorpay(args, expectedOrderId) {
+  const rp = v.object(args.razorpay, "razorpay");
+  const paid = {
+    paymentId: v.str(rp.paymentId, "paymentId", { max: 40, pattern: /^pay_[A-Za-z0-9]+$/ }),
+    orderId: v.str(rp.orderId, "orderId", { max: 40, pattern: /^order_[A-Za-z0-9]+$/ }),
+    signature: v.str(rp.signature, "signature", { max: 128, pattern: /^[a-f0-9]{64}$/ }),
+  };
+  if (paid.orderId !== expectedOrderId) throw new ValidationError("Payment does not match this checkout.");
+  return paid;
 }
 
 function intentFor(ctx, intent) {
@@ -238,6 +305,15 @@ function intentFor(ctx, intent) {
   return data;
 }
 
+/** No clear answer from the backend: the wallet may or may not have been charged. */
+function unclear(bookingIds) {
+  return {
+    status: "needs_attention",
+    message: "We couldn't confirm this yet. Check My bookings in a minute before you book again.",
+    bookingIds,
+  };
+}
+
 /* ------------------------------------------------------------- ops */
 /* ------------------------------------------------------- catalogue */
 /** Public cafe list, shared by the encrypted API and the server-rendered pages. */
@@ -248,14 +324,27 @@ export async function loadCafes(requestId) {
   });
 }
 
+/** How many can play together on one booking of this console; 1 when it takes no squads. */
+function squadLimit(c, rules) {
+  if (!c.supports_multiplayer) return 1;
+  const perPlayer = c.input_mode === "keyboard_mouse" || c.family === "computer" || c.console_slug === "pc";
+  if (!perPlayer) return Math.max(1, Number(c.default_capacity) || 1);
+  return Math.max(1, Math.min(Number(rules?.pc?.max_players) || 10, Number(c.inventory_count) || 1));
+}
+
 /** One cafe plus its bookable consoles and per-slot prices, or null. */
 export async function loadCafeDetail(vendorId, requestId) {
-  const [cafes, games] = await Promise.all([
+  const [cafes, games, squadRules] = await Promise.all([
     loadCafes(requestId),
     cached(`games:${vendorId}`, 60_000, async () => {
       const { data } = await upstream("booking", `/api/games/vendor/${vendorId}`, { requestId });
       return data || {};
     }),
+    // Only the PC squad size comes from here: without it the default applies.
+    cached(`squad:${vendorId}`, 300_000, async () => {
+      const { data } = await upstream("booking", `/api/vendor/${vendorId}/squad-pricing-policy`, { requestId, timeoutMs: 6000 });
+      return data?.platform_rules || {};
+    }).catch(() => ({})),
   ]);
   const cafe = cafes.find((c) => c.id === vendorId);
   if (!cafe) return null;
@@ -270,13 +359,15 @@ export async function loadCafeDetail(vendorId, requestId) {
         icon: c.icon,
         units: c.inventory_count,
         pricePerSlot: Number(game.single_slot_price || 0),
-        multiplayer: c.supports_multiplayer,
+        maxPlayers: squadLimit(c, squadRules),
+        // A PC squad needs a free PC each; on a console everyone shares one.
+        stationEach: c.input_mode === "keyboard_mouse" || c.family === "computer" || c.console_slug === "pc",
       };
     });
   // Older vendors without a console catalog still expose plain games.
   if (!consoles.length) {
     for (const g of games.games || []) {
-      consoles.push({ gameId: g.id, name: g.game_name, family: "other", units: g.total_slots, pricePerSlot: Number(g.single_slot_price || 0) });
+      consoles.push({ gameId: g.id, name: g.game_name, family: "other", units: g.total_slots, pricePerSlot: Number(g.single_slot_price || 0), maxPlayers: 1, stationEach: false });
     }
   }
   return { cafe, consoles, openToday: games.shop_open !== false };
@@ -346,7 +437,7 @@ export const bookingOps = {
     async run(ctx, args) {
       const parsed = parseBookingArgs(args);
       const q = await quote(parsed, ctx.requestId);
-      ctx.track("Booking Summary Viewed", { cafe_id: parsed.vendorId, game_id: parsed.gameId, slots: parsed.slotIds.length, amount: q.total });
+      ctx.track("Booking Summary Viewed", { cafe_id: parsed.vendorId, game_id: parsed.gameId, slots: parsed.slotIds.length, amount: q.total, players: parsed.players });
       return q;
     },
   },
@@ -367,7 +458,10 @@ export const bookingOps = {
       const parsed = parseBookingArgs(args);
       const method = v.oneOf(args.paymentMethod, "paymentMethod", ["online", "pay_at_cafe", "wallet", "pass"]);
       const userPassId = method === "pass" ? v.int(args.userPassId, "userPassId") : null;
+      if (method === "pass" && parsed.players > 1) throw new ValidationError("A pass covers one player. Choose another way to pay for a squad.");
+      if (parsed.food.length && !["online", "wallet"].includes(method)) throw new ValidationError("Food can only be added when you pay online or from your wallet.");
       const q = await quote(parsed, ctx.requestId);
+      if (method === "wallet" && !Number.isInteger(q.total)) throw new ValidationError("Hash Wallet pays whole rupees only. Please pay online for this booking.");
       if (!q.allBookable) {
         const e = new Error("Some of those slots were just taken. Please pick again.");
         e.status = 409;
@@ -405,7 +499,7 @@ export const bookingOps = {
         method: "POST",
         token: hfgToken(ctx),
         requestId: ctx.requestId,
-        body: { slot_id: parsed.slotIds, game_id: parsed.gameId, book_date: parsed.date, is_pay_at_cafe: method === "pay_at_cafe" },
+        body: { slot_id: parsed.slotIds, game_id: parsed.gameId, book_date: parsed.date, is_pay_at_cafe: method === "pay_at_cafe", ...squadBody(parsed.players) },
       });
       const bookingMap = {};
       if (Array.isArray(data?.bookings)) {
@@ -441,10 +535,11 @@ export const bookingOps = {
 
       if (method === "wallet") {
         try {
-          await confirm(ctx, { bookingIds, paymentMode: "wallet", paymentId: `WALLET_${Date.now()}`, date: parsed.date }, ctx.requestId);
+          await confirm(ctx, { bookingIds, paymentMode: "wallet", paymentId: `WALLET_${Date.now()}`, date: parsed.date, players: parsed.players, food: parsed.food }, ctx.requestId);
         } catch (error) {
-          await releaseBookings(bookingMap, parsed.date, ctx.requestId);
           ctx.track("Payment Failed", { reason: "wallet", payment_gateway: "wallet" });
+          if (error instanceof UpstreamError && error.status >= 500) return unclear(bookingIds);
+          await releaseBookings(bookingMap, parsed.date, ctx.requestId);
           throw error;
         }
         ctx.track("Booking Confirmed", { booking_id: bookingIds[0], payment_method: "wallet", amount: q.total });
@@ -485,6 +580,8 @@ export const bookingOps = {
         vendorId: parsed.vendorId,
         gameId: parsed.gameId,
         date: parsed.date,
+        players: parsed.players,
+        food: parsed.food,
         orderId: order.id,
         amount: amountPaise,
         exp: Math.floor(Date.now() / 1000) + 20 * 60,
@@ -494,15 +591,7 @@ export const bookingOps = {
         status: "payment_required",
         intent,
         total: q.total,
-        checkout: {
-          key: process.env.RAZORPAY_KEY_ID || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "",
-          orderId: order.id,
-          amount: amountPaise,
-          currency: "INR",
-          name: "Hash For Gamers",
-          description: `${q.gameName || "Gaming"} booking`,
-          prefill: { name: ctx.session.name || "", email: ctx.session.email || "", contact: ctx.session.phone || "" },
-        },
+        checkout: razorpayCheckout(ctx, { id: order.id, amount: amountPaise }, `${q.gameName || "Gaming"} booking`),
       };
     },
   },
@@ -512,15 +601,7 @@ export const bookingOps = {
     limit: { perIp: 20, perUser: 10 },
     async run(ctx, args) {
       const intent = intentFor(ctx, args.intent);
-      const rp = v.object(args.razorpay, "razorpay");
-      const paymentId = v.str(rp.paymentId, "paymentId", { max: 40, pattern: /^pay_[A-Za-z0-9]+$/ });
-      const orderId = v.str(rp.orderId, "orderId", { max: 40, pattern: /^order_[A-Za-z0-9]+$/ });
-      const signature = v.str(rp.signature, "signature", { max: 128, pattern: /^[a-f0-9]{64}$/ });
-      if (orderId !== intent.orderId) {
-        const e = new Error("Payment does not match this checkout.");
-        e.status = 400;
-        throw e;
-      }
+      const { paymentId, orderId, signature } = parseRazorpay(args, intent.orderId);
       if (!(await claimOnce(`confirm:${orderId}`, 90))) {
         const e = new Error("We're already confirming this payment. Check My Bookings in a moment.");
         e.status = 409;
@@ -538,21 +619,30 @@ export const bookingOps = {
           body: { razorpay_payment_id: paymentId, razorpay_order_id: orderId, razorpay_signature: signature, booking_id: Object.keys(intent.bookingMap).map(Number) },
         });
       } catch (error) {
-        if (error instanceof UpstreamError && error.status >= 400 && error.status < 500) {
+        // Without a clear answer the money may still be taken (Razorpay captures by
+        // itself), so go on: confirm checks the payment with Razorpay again.
+        if (!(error instanceof UpstreamError) || error.status < 500) {
           await releaseBookings(intent.bookingMap, intent.date, ctx.requestId);
+          ctx.track("Payment Failed", { reason: "capture", payment_gateway: "razorpay" });
+          throw error;
         }
-        ctx.track("Payment Failed", { reason: "capture", payment_gateway: "razorpay" });
-        throw error;
       }
       ctx.track("Payment Success", { transaction_id: paymentId, booking_id: bookingIds[0], payment_gateway: "razorpay" });
 
       // 2) Confirm the bookings against the captured payment.
       try {
-        await confirm(ctx, { bookingIds, paymentMode: "gateway", paymentId, orderId, date: intent.date }, ctx.requestId);
+        await confirm(ctx, { bookingIds, paymentMode: "gateway", paymentId, orderId, date: intent.date, players: intent.players, food: intent.food }, ctx.requestId);
       } catch (error) {
         // Money was captured. Releasing slots here would charge the player
         // for nothing, so ambiguous failures are left for reconciliation.
         log("error", "booking.confirm_after_capture_failed", { requestId: ctx.requestId, status: error.status });
+        if (error instanceof UpstreamError && error.body?.code === "slot_taken_after_payment") {
+          return {
+            status: "slot_taken",
+            message: "Your payment arrived after the hold ended and someone else has this time now. Hash support has been told and will refund you. Keep this payment ID.",
+            paymentId,
+          };
+        }
         return {
           status: "needs_attention",
           message: "Payment received. We're finalising your booking - it will appear in My Bookings shortly. If it doesn't, contact support with your payment id.",
