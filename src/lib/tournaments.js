@@ -37,7 +37,7 @@ export function when(iso, { year = false, time = true } = {}) {
   return new Intl.DateTimeFormat("en-IN", {
     timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", ...(year ? { year: "numeric" } : {}),
     ...(time ? { hour: "numeric", minute: "2-digit" } : {}),
-  }).format(d).replace(/\b(am|pm)\b/i, (m) => m.toUpperCase());
+  }).format(d).replace(/\s(am|pm)\b/i, (_, m) => `\u00a0${m.toUpperCase()}`);
 }
 
 export const roundName = (round, rounds) => ["Final", "Semi-finals", "Quarter-finals"][rounds - round] || `Round ${round}`;

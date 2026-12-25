@@ -48,7 +48,7 @@ export function SectionHeading({ kicker, title, body, id, action }) {
 
 export function Breadcrumbs({ items }) {
   return (
-    <nav aria-label="Breadcrumb" className="text-[13px] text-white/45">
+    <nav aria-label="Breadcrumb" className="text-[13px] text-white/60">
       <ol className="flex flex-wrap items-center gap-1.5">
         {items.map((item, i) => (
           <li key={item.href || item.name} className="flex items-center gap-1.5">

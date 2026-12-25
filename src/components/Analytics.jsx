@@ -18,7 +18,8 @@ function sectionOf(path = '/') {
   if (path.startsWith('/marketplace') || path.startsWith('/cart') || path.startsWith('/shop')) return 'shop';
   if (path.startsWith('/account') || path.startsWith('/login')) return 'account';
   if (path.startsWith('/blog')) return 'blog';
-  if (path.startsWith('/tournaments')) return 'tournaments';
+  if (path.startsWith('/tournaments') || path.startsWith('/cup') || path.startsWith('/organizers')) return 'tournaments';
+  if (path.startsWith('/host-a-tournament')) return 'host';
   if (path.startsWith('/gaming-cafe') || path.startsWith('/list-cafe') || path.startsWith('/onboard') || path.startsWith('/tools')) return 'cafe_owner';
   return 'other';
 }

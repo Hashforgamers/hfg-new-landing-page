@@ -138,9 +138,9 @@ export function StageTables({ stages }) {
           <div key={g.name} className="overflow-x-auto rounded-[24px] border border-white/[0.08] bg-[#0e0e12]">
             {stage.groups.length > 1 && <h3 className="px-5 pt-4 text-[15px] font-semibold text-white">{g.name}</h3>}
             <table className="w-full text-[14px] text-white/85">
-              <thead className="text-[12px] text-white/45"><tr><th className="py-2.5 pl-5 text-left font-medium">#</th><th className="px-2 text-left font-medium">Team</th><th className="px-2 text-right font-medium">Played</th><th className="px-2 text-right font-medium">Wins</th><th className="px-2 text-right font-medium">Kills</th><th className="pr-5 text-right font-medium">Points</th></tr></thead>
+              <thead className="text-[12px] text-white/60"><tr><th className="py-2.5 pl-5 text-left font-medium">#</th><th className="px-2 text-left font-medium">Team</th><th className="px-2 text-right font-medium">Played</th><th className="px-2 text-right font-medium">Wins</th><th className="px-2 text-right font-medium">Kills</th><th className="pr-5 text-right font-medium">Points</th></tr></thead>
               <tbody className="divide-y divide-white/[0.06]">
-                {g.rows.map((r) => <tr key={r.id}><td className="py-2 pl-5 tabular-nums text-white/45">{r.played ? r.rank : "–"}</td><td className="max-w-[170px] truncate px-2 font-medium text-white">{r.name}</td><td className="px-2 text-right tabular-nums">{r.played}</td><td className="px-2 text-right tabular-nums">{r.wins}</td><td className="px-2 text-right tabular-nums">{r.kills}</td><td className="pr-5 text-right font-semibold tabular-nums text-white">{r.points}</td></tr>)}
+                {g.rows.map((r) => <tr key={r.id}><td className="py-2 pl-5 tabular-nums text-white/60">{r.played ? r.rank : "–"}</td><td className="max-w-[170px] truncate px-2 font-medium text-white">{r.name}</td><td className="px-2 text-right tabular-nums">{r.played}</td><td className="px-2 text-right tabular-nums">{r.wins}</td><td className="px-2 text-right tabular-nums">{r.kills}</td><td className="pr-5 text-right font-semibold tabular-nums text-white">{r.points}</td></tr>)}
               </tbody>
             </table>
             {g.matches.some((m) => !m.finished) && (
