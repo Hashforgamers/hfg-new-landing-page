@@ -3,7 +3,8 @@
 > Hash For Gamers (Hash) is an Indian gaming app for Android and iOS: join esports tournaments, book gaming cafes near you, build a squad and earn HashCoins. Made by Hashforgamers Private Limited, Mumbai.
 
 ## Players
-- [Esports tournaments](https://www.hashforgamers.com/tournaments): BGMI, Valorant, Free Fire, EA FC and more; register solo or with a squad, results and rankings in the app.
+- [Esports tournaments](https://www.hashforgamers.com/tournaments): BGMI, Valorant, Free Fire, EA FC and more; run by verified hosts and gaming cafes. Enter solo or with a squad on the website; rooms, brackets, points tables and results are on each tournament page.
+- [Host a tournament](https://www.hashforgamers.com/host-a-tournament): colleges, clubs, esports teams and creators get verified by Hash and run entries, team passes, a gate scanner, brackets, points tables, results, disputes and sponsors in [Hash Tournaments](https://host.hashforgamers.com/login). Hash provides the software; the host runs the tournament and pays its prizes.
   - Per game: [BGMI](https://www.hashforgamers.com/tournaments/bgmi), [Free Fire](https://www.hashforgamers.com/tournaments/free-fire), [Valorant](https://www.hashforgamers.com/tournaments/valorant), [EA FC](https://www.hashforgamers.com/tournaments/ea-fc), [Call of Duty Mobile](https://www.hashforgamers.com/tournaments/cod-mobile), [Clash Royale](https://www.hashforgamers.com/tournaments/clash-royale), [Tekken](https://www.hashforgamers.com/tournaments/tekken)
 - [Book gaming cafes](https://www.hashforgamers.com/gaming-cafes): find PC, PlayStation, Xbox, VR and racing setups near you and book a slot in advance.
 - [HashCoins rewards](https://www.hashforgamers.com/rewards): earn coins by playing, booking and referring; spend them on passes, offers and gear.

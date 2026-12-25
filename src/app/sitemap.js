@@ -19,6 +19,11 @@ const routes = [
     priority: 0.9,
   },
   {
+    url: "/host-a-tournament",
+    changeFrequency: "monthly",
+    priority: 0.8,
+  },
+  {
     url: "/book",
     changeFrequency: "daily",
     priority: 0.9,
