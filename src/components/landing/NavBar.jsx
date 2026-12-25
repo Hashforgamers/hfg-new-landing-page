@@ -7,17 +7,18 @@ import { ChevronDown, Menu, Repeat2, X } from 'lucide-react';
 import { PATH_LABEL, PATH_NAV, setPath } from '@/lib/paths';
 import usePath from '@/components/landing/usePath';
 import { SITE_DOWNLOAD_URL, SITE_LOGO } from '@/lib/site';
-import { HOST_PAGE } from '@/lib/tournaments';
+import { HOST_URL } from '@/lib/tournaments';
 
 // The first links show in the bar; the rest go under "More" so the bar never wraps.
-const INLINE_COUNT = 4;
+// The switch, cart and account buttons take the room of one link.
+const INLINE_COUNT = 5;
 
 const LINKS = [
   { href: '/book', label: 'Book a cafe' },
   { href: '/marketplace', label: 'Marketplace' },
   { href: '/tournaments', label: 'Tournaments' },
+  { href: HOST_URL, label: 'Host a tournament' },
   { href: '/#for-cafes', label: 'For cafes' },
-  { href: HOST_PAGE, label: 'Host a tournament' },
   { href: '/blog', label: 'News' },
   { href: '/#features', label: 'Features' },
   { href: '/#how-it-works', label: 'How it works' },
@@ -78,8 +79,9 @@ export default function NavBar({ actions = null }) {
   const path = usePath();
   // On the home page the links follow the chosen audience; elsewhere they point back home.
   const links = path ? PATH_NAV[path] : LINKS;
-  const inline = links.length > INLINE_COUNT + 1 ? links.slice(0, INLINE_COUNT) : links;
-  const more = links.length > INLINE_COUNT + 1 ? links.slice(INLINE_COUNT) : [];
+  const count = path || actions ? INLINE_COUNT - 1 : INLINE_COUNT;
+  const inline = links.length > count + 1 ? links.slice(0, count) : links;
+  const more = links.length > count + 1 ? links.slice(count) : [];
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
 

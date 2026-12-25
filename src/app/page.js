@@ -369,24 +369,24 @@ function AppShowcase() {
           <Parallax speed={0.25} rotate={4} className="absolute left-0 top-10 w-[48%]">
           <Reveal className="-rotate-6" delay={0.1}>
             <Image
-              src="/images/app/tournaments.webp"
-              alt="Hash app tournaments screen with live and upcoming esports tournaments"
-              width={720}
-              height={1460}
+              src="/images/host/player-entry.webp"
+              alt="Tournament page on a phone with the button to enter a team"
+              width={780}
+              height={1600}
               sizes="260px"
-              className="h-auto w-full rounded-[28px] border-4 border-white/10 drop-shadow-[0_30px_60px_rgba(0,0,0,0.6)]"
+              className="h-auto w-full rounded-[28px] border-[3px] border-[#b9bac3] drop-shadow-[0_30px_60px_rgba(0,0,0,0.6)]"
             />
           </Reveal>
           </Parallax>
           <Parallax speed={-0.2} rotate={-4} className="absolute right-0 top-0 w-[48%]">
           <Reveal className="rotate-6" delay={0.2}>
             <Image
-              src="/images/app/tournament-detail.webp"
-              alt="Hash app tournament detail with prize pool, slots, teams, rules and leaderboard"
-              width={720}
-              height={1460}
+              src="/images/host/player-bracket.webp"
+              alt="Live bracket and prizes of a tournament on a phone"
+              width={780}
+              height={1600}
               sizes="260px"
-              className="h-auto w-full rounded-[28px] border-4 border-white/10 drop-shadow-[0_30px_60px_rgba(0,0,0,0.6)]"
+              className="h-auto w-full rounded-[28px] border-[3px] border-[#b9bac3] drop-shadow-[0_30px_60px_rgba(0,0,0,0.6)]"
             />
           </Reveal>
           </Parallax>

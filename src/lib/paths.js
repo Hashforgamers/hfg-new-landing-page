@@ -2,6 +2,8 @@
 // shows only the sections tagged for that audience (see data-audience in src/app/page.js and the
 // html[data-path] rules in globals.css).
 
+import { HOST_URL } from './tournaments';
+
 export const PATH_IDS = ['gamer', 'cafe', 'franchise'];
 export const PATH_STORAGE_KEY = 'hash-path';
 // Set (in localStorage) by the booking/marketplace pages, so returning players skip the gate.
@@ -11,10 +13,10 @@ export const PATH_EVENT = 'hash:path';
 export const PATH_NAV = {
   gamer: [
     { href: '/tournaments', label: 'Tournaments' },
+    { href: HOST_URL, label: 'Host a tournament' },
     { href: '/book', label: 'Book a cafe' },
     { href: '/marketplace', label: 'Marketplace' },
     { href: '/mumbai-surfer', label: 'Mumbai Surfer' },
-    { href: '/host-a-tournament', label: 'Host a tournament' },
     { href: '#features', label: 'Features' },
     { href: '#how-it-works', label: 'How it works' },
     { href: '/blog', label: 'News' },
