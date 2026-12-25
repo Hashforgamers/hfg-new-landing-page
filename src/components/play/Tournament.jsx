@@ -382,7 +382,7 @@ function MyEntry({ t, entry, act, busy }) {
     : upcoming ? (rival ? `Your next match is against ${rival}.` : "You are through. Your next opponent is not decided yet.")
     : t.matches.some((m) => m.winner === entry.teamId) ? `You won your last match. ${t.cafe} publishes the results soon.`
     : entry.waiting ? `${t.cafe} is checking your entry. This page tells you when you are in.`
-    : t.organized && entry.due > 0 ? `Pay ${inr(entry.due)} to ${t.cafe}. They confirm your place when they have it.`
+    : t.organized && entry.due > 0 ? entry.captain ? `Pay ${inr(entry.due)} straight to ${t.cafe}. They confirm your place when they have it.` : `Your captain pays ${inr(entry.due)} to ${t.cafe}. They confirm your place when they have it.`
     : t.stages?.length ? (playsIn(t.stages[t.stages.length - 1], entry.teamId) ? (entry.rooms.some((r) => !r.finished) ? "Your matches are below." : "You are in the draw. Your next matches appear here.")
       : playsIn(t.stages[0], entry.teamId) ? "Your team did not go through. Good game." : `Your team is not in the draw. Ask ${t.cafe} if this is wrong.`)
     : entry.checkedIn ? `You are checked in. ${t.organized && t.points ? "Your group appears here when it is drawn." : `The bracket appears here when the ${t.organized ? "host" : "cafe"} makes it.`}`
@@ -406,6 +406,12 @@ function MyEntry({ t, entry, act, busy }) {
             <img src={entry.payQr} alt={`Payment QR of ${t.cafe}`} className="mx-auto max-h-64 w-auto" />
             <figcaption className="mt-2 text-xs text-black/60">Pay {t.cafe} directly. Hash does not take or hold this money.</figcaption>
           </figure>
+        )}
+        {(entry.passUrl || entry.entryUrl) && (
+          <div className="mt-4 flex flex-wrap gap-2">
+            {entry.passUrl && <a href={entry.passUrl} className={buttonClass({ size: "sm" })}>Open my pass</a>}
+            {entry.entryUrl && <a href={entry.entryUrl} className={buttonClass({ size: "sm", variant: entry.passUrl ? "subtle" : undefined })}>{entry.due > 0 ? `Pay ${inr(entry.due)}` : "Team passes and help"}</a>}
+          </div>
         )}
         <PrizePanel t={t} entry={entry} act={act} busy={busy} />
         <MatchPanel t={t} entry={entry} act={act} busy={busy} />

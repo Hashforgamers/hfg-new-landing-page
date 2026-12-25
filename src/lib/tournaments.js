@@ -18,7 +18,7 @@ export const cupPath = (id) => `/cup/${id}`;
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 export const isOrganizerSlug = (slug) => String(slug || "").length <= 80 && SLUG.test(String(slug || ""));
 /** Where esports organizers sign up and run their tournaments. */
-export const HOST_URL = "https://dashboard.hashforgamers.com/organizer/login";
+export const HOST_URL = process.env.NEXT_PUBLIC_HOST_URL || "https://hash-tournament.vercel.app/login";
 export const organizerPath = (slug) => `/organizers/${slug}`;
 
 export const place = (n) => ["1st", "2nd", "3rd"][n - 1] || `${n}th`;
