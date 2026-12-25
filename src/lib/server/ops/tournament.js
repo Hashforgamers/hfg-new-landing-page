@@ -11,12 +11,12 @@ import { clean, v } from "@/lib/server/validate";
 
 const uuid = (value, name = "id") => v.str(value, name, { max: 36, pattern: /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i });
 
-const https = (url) => (typeof url === "string" && url.startsWith("https://") ? url : "");
+const https = (url) => (typeof url === "string" && (url.startsWith("https://") || (process.env.NODE_ENV !== "production" && url.startsWith("http://localhost"))) ? url : "");
 const room = (r) => ({ at: r.scheduled_at, map: r.map_name || "", roomId: r.room_id || "", password: r.room_password || "" });
 
 /** Rooms, the open knockout match and the prize: only this team may see them. */
 const shapePlay = (e) => ({
-  waiting: Boolean(e.waiting_approval), payQr: https(e.payment_qr_url),
+  waiting: Boolean(e.waiting_approval), payQr: https(e.payment_qr_url), entryUrl: https(e.entry_url), passUrl: https(e.pass_url),
   rooms: (e.rooms || []).map((r) => ({
     ...room(r), stage: r.stage, group: r.group, number: r.match_number, slot: r.slot, finished: Boolean(r.finished), placement: r.placement, kills: r.kills, points: r.points,
   })),
