@@ -1,7 +1,7 @@
-import Image from "next/image";
 import AppShell from "@/components/AppShell";
 import JsonLd from "@/components/JsonLd";
 import Link from "@/components/SiteLink";
+import DeviceFrame from "@/components/landing/DeviceFrame";
 import FaqSection from "@/components/landing/FaqSection";
 import MaskHeading from "@/components/landing/MaskHeading";
 import NavBar from "@/components/landing/NavBar";
@@ -18,7 +18,7 @@ export const metadata = buildPageMetadata({
   keywords: ["host esports tournament", "how to organise an esports tournament", "college esports tournament", "BGMI tournament organiser", "tournament management software India", "tournament bracket maker"],
 });
 
-const WIDE = { width: 1280, height: 800 };
+const WIDE = { width: 1760, height: 1100 };
 /** The whole way, in the order in which a host does it. */
 const STEPS = [
   { title: "Apply", image: "verify", ...WIDE, alt: "Verification page with every check finished",
@@ -27,10 +27,10 @@ const STEPS = [
   { title: "Create the tournament", image: "create", ...WIDE, alt: "Form with game, format, team size, dates and prizes",
     body: "Choose the game, a knockout or groups with points, the team size, the date and the prizes. Save a draft, pay the platform fee for its size and publish.",
     points: ["You see the fee before you pay it.", "Entry is free for players. Only a verified college can charge."] },
-  { title: "Share it", image: "poster", width: 900, height: 1273, alt: "Sample poster with prizes, date and a QR code",
+  { title: "Share it", image: "poster", kind: "paper", width: 900, height: 1273, alt: "Sample poster with prizes, date and a QR code",
     body: "You get a public page, a WhatsApp link and a poster with your logo, your sponsors and a QR code.",
     points: ["Teams scan it and enter on their phone.", "Accept each team yourself, or let them in automatically."] },
-  { title: "Open the gate", image: "gate", width: 390, height: 640, alt: "Gate page on a phone with the players who are in",
+  { title: "Open the gate", image: "gate", kind: "phone", width: 780, height: 1600, alt: "Gate page on a phone with the players who are in",
     body: "Every player gets a pass by link or email. On the day, scan it with any phone camera.",
     points: ["A pass works once, so nobody enters on a copy.", "Give a helper the gate role. They see only this page."] },
   { title: "Play", image: "bracket", ...WIDE, alt: "Knockout bracket with results of the first round",
@@ -80,10 +80,10 @@ export default function HostTournamentPage() {
         body="For colleges, clubs, esports teams and creators. Take entries, scan players in, run the matches and publish the results from one place, on your phone or laptop."
         image="/images/hero-poster.jpg"
         actions={<Actions placement="host_hero" />}
-        aside={<Image src="/images/host/poster.webp" alt="Sample poster of a college tournament" width={900} height={1273} priority sizes="340px" className="mx-auto h-auto w-full max-w-[340px] rotate-2 rounded-lg shadow-[0_40px_100px_rgba(0,0,0,0.7)]" />}
+        aside={<DeviceFrame kind="paper" src="/images/host/screen-poster.webp" alt="Sample poster of a college tournament" width={900} height={1273} priority sizes="340px" className="rotate-2" />}
       />
 
-      <section className="bg-[#0b0414] px-4 py-24 sm:px-8" aria-labelledby="host-steps">
+      <section className="overflow-hidden bg-[#0b0414] px-4 py-24 sm:px-8" aria-labelledby="host-steps">
         <div className="mx-auto max-w-[1400px]">
           <MaskHeading id="host-steps" className="font-display text-5xl uppercase leading-none text-white sm:text-7xl">From idea to winner</MaskHeading>
           <ol className="mt-16 space-y-20 sm:space-y-28">
@@ -94,8 +94,7 @@ export default function HostTournamentPage() {
                   <p className="mt-5 max-w-xl text-base leading-7 text-white/80 sm:text-lg">{step.body}</p>
                   <ul className="mt-5 max-w-xl space-y-3">{step.points.map((point) => <li key={point} className="flex gap-3 text-[15px] leading-6 text-white/65"><span className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#ff3d8b]" aria-hidden="true" />{point}</li>)}</ul>
                 </div>
-                <Image src={`/images/host/${step.image}.webp`} alt={step.alt} width={step.width} height={step.height} sizes="(max-width: 1024px) 100vw, 680px"
-                  className={`mx-auto h-auto rounded-xl border border-white/10 ${step.width > step.height ? "w-full" : "w-[min(100%,300px)]"}`} />
+                <DeviceFrame kind={step.kind || "laptop"} src={`/images/host/screen-${step.image}.webp`} alt={step.alt} width={step.width} height={step.height} sizes={step.kind ? "340px" : "(max-width: 1024px) 100vw, 680px"} />
               </li>
             ))}
           </ol>
