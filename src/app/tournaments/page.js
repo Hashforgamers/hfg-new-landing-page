@@ -1,13 +1,12 @@
-import Image from "next/image";
 import Link from "@/components/SiteLink";
 import AppShell from "@/components/AppShell";
 import JsonLd from "@/components/JsonLd";
+import DeviceFrame from "@/components/landing/DeviceFrame";
 import FaqSection from "@/components/landing/FaqSection";
 import InfoCards from "@/components/landing/InfoCards";
 import MaskHeading from "@/components/landing/MaskHeading";
 import NavBar from "@/components/landing/NavBar";
 import PageHero from "@/components/landing/PageHero";
-import Parallax from "@/components/landing/Parallax";
 import Reveal from "@/components/landing/Reveal";
 import ScrollProgress from "@/components/landing/ScrollProgress";
 import StoreButtons from "@/components/landing/StoreButtons";
@@ -108,21 +107,10 @@ export default async function TournamentsPage() {
         actions={
           <div className="mt-8 flex flex-wrap items-center gap-3">
             {cups.length > 0 && <a href={hosted.length > 0 ? "#verified-hosts" : "#cafe-tournaments"} className={PRIMARY}>See open tournaments</a>}
-            <Link href={HOST_PAGE} data-track="host_page_click" data-track-placement="tournaments_hero" className={SECONDARY}>Host a tournament</Link>
+            <a href={HOST_URL} data-track="host_apply_click" data-track-placement="tournaments_hero" className={SECONDARY}>Host a tournament</a>
           </div>
         }
-        aside={
-          <div className="mx-auto w-full max-w-[340px] -rotate-3">
-            <Image
-              src="/images/app/tournaments.webp"
-              alt="Hash app Compete tab with a live tournament and upcoming tournaments"
-              width={720}
-              height={1460}
-              priority
-              className="h-auto w-full rounded-[28px] border-4 border-white/10 shadow-[0_40px_100px_rgba(0,0,0,0.7)]"
-            />
-          </div>
-        }
+        aside={<DeviceFrame kind="phone" src="/images/host/player-entry.webp" alt="Tournament page on a phone with the date, the entry fee and the button to enter a team" width={780} height={1600} priority sizes="300px" className="-rotate-3" />}
       />
       {(hosted.length > 0 || hosts.length > 0) && (
         <section id="verified-hosts" className="bg-black px-4 pt-20 sm:px-8" aria-labelledby="t-hosts-title">
@@ -157,7 +145,7 @@ export default async function TournamentsPage() {
       <InfoCards id="host-steps" title="Run your own" items={HOSTING} tone="pink" />
       <div className="bg-[#ff3d8b] px-4 pb-24 sm:px-8">
         <div className="mx-auto flex max-w-[1500px] flex-wrap items-center gap-x-6 gap-y-4">
-          <a href={HOST_URL} data-track="host_apply_click" data-track-placement="tournaments_host" className="rounded-full bg-black px-7 py-3 font-display text-xl uppercase tracking-wide text-white transition hover:bg-white hover:text-black">Apply as a host</a>
+          <a href={HOST_URL} data-track="host_apply_click" data-track-placement="tournaments_host" className="rounded-full bg-black px-7 py-3 font-display text-xl uppercase tracking-wide text-white transition hover:bg-white hover:text-black">Host a tournament</a>
           <Link href={HOST_PAGE} className="font-semibold text-black underline underline-offset-4">See how hosting works</Link>
         </div>
       </div>
@@ -194,15 +182,7 @@ export default async function TournamentsPage() {
             </p>
             <StoreButtons className="mt-8" placement="tournaments_bottom" />
           </div>
-          <Parallax speed={-0.15} className="mx-auto w-full max-w-[340px]">
-            <Image
-              src="/images/app/tournament-detail.webp"
-              alt="Hash app tournament detail with entry fee, prize pool, slots and tabs for teams, rules and leaderboard"
-              width={720}
-              height={1460}
-              className="h-auto w-full rotate-3 rounded-[28px] border-4 border-white/10 shadow-[0_40px_100px_rgba(0,0,0,0.7)]"
-            />
-          </Parallax>
+          <DeviceFrame kind="phone" src="/images/host/player-bracket.webp" alt="Live bracket and prizes of a tournament on a phone" width={780} height={1600} sizes="300px" className="rotate-3" />
         </div>
       </section>
       <FaqSection id="tournaments-faq" faqs={FAQS} />

@@ -12,7 +12,7 @@ import TournamentCard from "@/components/play/TournamentCard";
 import { TOURNAMENT_GAMES, getTournamentGame } from "@/lib/games";
 import { listTournaments } from "@/lib/server/tournaments";
 import { SITE_URL, buildPageMetadata } from "@/lib/site";
-import { HOST_PAGE, gameName } from "@/lib/tournaments";
+import { HOST_URL, gameName } from "@/lib/tournaments";
 
 // The list of open tournaments refreshes itself.
 export const revalidate = 120;
@@ -100,9 +100,9 @@ export default async function GameTournamentsPage({ params }) {
               </li>
             ))}
             <li>
-              <Link href={HOST_PAGE} className="inline-block rounded-full border border-white/20 px-5 py-2 font-display text-lg uppercase text-white transition hover:border-white hover:bg-white hover:text-black">
+              <a href={HOST_URL} className="inline-block rounded-full border border-white/20 px-5 py-2 font-display text-lg uppercase text-white transition hover:border-white hover:bg-white hover:text-black">
                 Host a tournament
-              </Link>
+              </a>
             </li>
             <li>
               <Link href="/tournaments" className="inline-block rounded-full border border-white/20 px-5 py-2 font-display text-lg uppercase text-white transition hover:border-white hover:bg-white hover:text-black">

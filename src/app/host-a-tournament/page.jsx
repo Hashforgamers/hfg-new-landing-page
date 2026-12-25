@@ -62,8 +62,8 @@ const FAQS = [
 function Actions({ placement }) {
   return (
     <div className="mt-8 flex flex-wrap items-center gap-3">
-      <a href={HOST_URL} data-track="host_apply_click" data-track-placement={placement} className="rounded-full bg-white px-7 py-3 font-display text-xl uppercase tracking-wide text-black transition hover:bg-[#ff3d8b] hover:text-white">Apply as a host</a>
-      <a href={HOST_URL} data-track="host_signin_click" data-track-placement={placement} className="rounded-full border border-white/30 px-7 py-3 font-display text-xl uppercase tracking-wide text-white transition hover:border-white">Sign in</a>
+      <a href={HOST_URL} data-track="host_apply_click" data-track-placement={placement} className="rounded-full bg-white px-7 py-3 font-display text-xl uppercase tracking-wide text-black transition hover:bg-[#ff3d8b] hover:text-white">Apply or sign in</a>
+      <span className="text-sm text-white/70">New or already a host, you only need your email.</span>
     </div>
   );
 }

@@ -50,8 +50,8 @@ const Footer = ({
     {
       title: 'For Business',
       links: [
-        { label: 'Host a Tournament', href: HOST_PAGE },
-        { label: 'Host Sign In', href: HOST_URL },
+        { label: 'Host a Tournament', href: HOST_URL },
+        { label: 'How Hosting Works', href: HOST_PAGE },
         { label: 'Onboard Your Cafe', href: SITE_ONBOARD_URL },
         { label: 'Cafe Cost Calculator', href: '/gaming-cafe-cost-calculator' },
         { label: 'Cafe Management Software', href: '/gaming-cafe-software' },
