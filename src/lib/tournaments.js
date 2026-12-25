@@ -1,4 +1,4 @@
-// Shared by the server and the browser: names, dates and links of cafe tournaments.
+// Shared by the server and the browser: names, dates and links of tournaments.
 
 const GAMES = {
   valorant: "Valorant", cs2: "Counter-Strike 2", bgmi: "BGMI", freefire: "Free Fire", fc26: "EA FC 26", fc25: "EA FC 25",
@@ -14,6 +14,12 @@ export const isTournamentId = (id) => UUID.test(String(id || ""));
  * and today opens its home screen for them. next.config.mjs sends /tournaments/<id> here.
  */
 export const cupPath = (id) => `/cup/${id}`;
+
+const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+export const isOrganizerSlug = (slug) => String(slug || "").length <= 80 && SLUG.test(String(slug || ""));
+/** Where esports organizers sign up and run their tournaments. */
+export const HOST_URL = "https://dashboard.hashforgamers.com/organizer/login";
+export const organizerPath = (slug) => `/organizers/${slug}`;
 
 export const place = (n) => ["1st", "2nd", "3rd"][n - 1] || `${n}th`;
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
@@ -37,7 +43,7 @@ export function statusLine(t) {
   if (t.canceled) return { text: "Canceled", tone: "muted" };
   if (t.phase === "completed") return { text: "Finished", tone: "muted" };
   if (t.phase === "live") return { text: "Live now", tone: "live" };
-  if (t.matches?.length) return { text: "Being played", tone: "live" };
+  if (t.matches?.length || t.stages?.length) return { text: "Being played", tone: "live" };
   if (!t.open) return { text: t.spotsLeft === 0 ? "Full" : "Online entries closed", tone: "muted" };
   if (t.spotsLeft !== null && t.spotsLeft <= 3) return { text: `${t.spotsLeft} ${t.spotsLeft === 1 ? "place" : "places"} left`, tone: "warn" };
   return { text: "Entries open", tone: "open" };

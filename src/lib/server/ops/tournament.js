@@ -5,11 +5,28 @@ import { upstream } from "@/lib/server/upstream";
 import { clean, v } from "@/lib/server/validate";
 
 /*
- * Cafe tournaments. The player comes from the session, never from the request. Entry fees are paid at
- * the cafe, so nothing here takes a payment.
+ * Tournaments of cafes and esports organizers. The player comes from the session, never from the request.
+ * Entry fees are paid at the cafe or straight to the organizer, so nothing here takes a payment.
  */
 
 const uuid = (value, name = "id") => v.str(value, name, { max: 36, pattern: /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i });
+
+const https = (url) => (typeof url === "string" && url.startsWith("https://") ? url : "");
+const room = (r) => ({ at: r.scheduled_at, map: r.map_name || "", roomId: r.room_id || "", password: r.room_password || "" });
+
+/** Rooms, the open knockout match and the prize: only this team may see them. */
+const shapePlay = (e) => ({
+  waiting: Boolean(e.waiting_approval), payQr: https(e.payment_qr_url),
+  rooms: (e.rooms || []).map((r) => ({
+    ...room(r), stage: r.stage, group: r.group, number: r.match_number, slot: r.slot, finished: Boolean(r.finished), placement: r.placement, kills: r.kills, points: r.points,
+  })),
+  match: e.match && {
+    ...room(e.match), id: e.match.id, round: e.match.round_number, rival: e.match.opponent || "", rivalId: e.match.opponent_id, side: e.match.side, server: e.match.server_region || "",
+    canReport: Boolean(e.match.can_report), rivalReported: Boolean(e.match.opponent_reported),
+    mine: e.match.my_report ? { won: Boolean(e.match.my_report.won), a: e.match.my_report.team_a_score, b: e.match.my_report.team_b_score } : null,
+  },
+  prize: e.prize && { rank: e.prize.rank, amount: Number(e.prize.amount) || 0, label: e.prize.label || "", paidAt: e.prize.paid_at, confirmedAt: e.prize.confirmed_at, canConfirm: Boolean(e.prize.can_confirm) },
+});
 
 const shapeEntry = (data) => {
   const e = data?.entry;
@@ -20,6 +37,7 @@ const shapeEntry = (data) => {
       status: e.status, paid: e.payment_status === "paid", due: Number(e.payment_due) || 0,
       checkedIn: Boolean(e.checked_in_at), canCheckIn: Boolean(e.can_check_in), canLeave: Boolean(e.can_leave),
       players: (e.players || []).map((p) => p.name), guests: e.guest_players || [], openSeats: Number(e.open_seats) || 0,
+      ...shapePlay(e),
     },
   };
 };
@@ -90,15 +108,51 @@ export const tournamentOps = {
     },
   },
 
+  "tournament.report": {
+    auth: "user",
+    limit: { perIp: 120, perUser: 10 },
+    async run(ctx, args) {
+      const id = uuid(args.id), match = uuid(args.matchId, "match"), team = uuid(args.teamId, "team");
+      const score = (value) => (value === undefined || value === null || value === "" ? null : v.int(value, "score", { min: 0, max: 9999 }));
+      const proof = args.proof ? v.str(args.proof, "proof link", { max: 500, pattern: /^https:\/\/\S+$/i }) : null;
+      await upstream("userOnboard", `/api/events/${id}/matches/${match}/result-submissions`, {
+        token: hfgToken(ctx), requestId: ctx.requestId, method: "POST",
+        body: { team_id: team, winner_team_id: uuid(args.winnerId, "winner"), team_a_score: score(args.a), team_b_score: score(args.b), screenshot_url: proof, notes: clean(v.optStr(args.note, "note", { max: 500 })) },
+      });
+      return shapeEntry((await call(ctx, id)).data);
+    },
+  },
+
+  "tournament.dispute": {
+    auth: "user",
+    limit: { perIp: 60, perUser: 5 },
+    async run(ctx, args) {
+      const id = uuid(args.id), match = uuid(args.matchId, "match");
+      await upstream("userOnboard", `/api/events/${id}/matches/${match}/disputes`, {
+        token: hfgToken(ctx), requestId: ctx.requestId, method: "POST",
+        body: { team_id: uuid(args.teamId, "team"), reason: clean(v.str(args.reason, "reason", { min: 3, max: 500 })) },
+      });
+      return shapeEntry((await call(ctx, id)).data);
+    },
+  },
+
+  "tournament.prizeReceived": {
+    auth: "user",
+    limit: { perIp: 60, perUser: 10 },
+    async run(ctx, args) {
+      return shapeEntry((await call(ctx, uuid(args.id), "/prize-received", { method: "POST", body: {} })).data);
+    },
+  },
+
   "tournament.mine": {
     auth: "user",
     limit: { perIp: 60 },
     async run(ctx) {
-      const { data } = await upstream("userOnboard", "/api/me/tournaments", { token: hfgToken(ctx), requestId: ctx.requestId });
+      const { data } = await upstream("userOnboard", "/api/me/tournaments?include=organizer", { token: hfgToken(ctx), requestId: ctx.requestId });
       return {
         tournaments: (Array.isArray(data) ? data : []).map((t) => ({
           id: t.id, title: t.title, game: t.game, phase: t.flag, canceled: Boolean(t.canceled), startAt: t.start_at, cafe: t.hosted_by || "Gaming cafe",
-          team: t.team_name, status: t.status, due: Number(t.payment_due) || 0, checkedIn: Boolean(t.checked_in_at),
+          organized: t.source === "organizer", team: t.team_name, status: t.status, waiting: t.source === "organizer" && t.status === "pending" && !(Number(t.payment_due) > 0), due: Number(t.payment_due) || 0, checkedIn: Boolean(t.checked_in_at),
         })),
       };
     },
