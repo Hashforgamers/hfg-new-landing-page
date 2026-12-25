@@ -15,63 +15,76 @@ import TournamentCard from "@/components/play/TournamentCard";
 import { GAMES } from "@/lib/landing";
 import { listOrganizers, listTournaments } from "@/lib/server/tournaments";
 import { breadcrumbLd, buildPageMetadata } from "@/lib/site";
-import { HOST_URL, organizerPath } from "@/lib/tournaments";
+import { HOST_PAGE, HOST_URL, organizerPath } from "@/lib/tournaments";
 import { BadgeCheck } from "lucide-react";
 
 export const metadata = buildPageMetadata({
-  title: "Esports Tournament App in India",
+  title: "Esports Tournaments in India",
   description:
-    "Join esports tournaments on the Hash app: BGMI, Valorant, Free Fire, EA FC and more. Free and paid entry, squad registration, room details and live results.",
+    "Join esports tournaments in India by verified hosts and gaming cafes: BGMI, Valorant, Free Fire, EA FC and more. Free and paid entry, squads, rooms and results.",
   path: "/tournaments",
   keywords: ["esports tournaments India", "esports tournament app", "online gaming tournaments in India", "gaming tournament app", "BGMI tournament app", "Free Fire tournament app", "Valorant tournament India", "free entry tournament", "free entry tournaments India", "esports tournament today", "online tournament today", "gaming tournament near me", "tournament app to earn rewards"],
 });
 
-// The cafe list below refreshes itself; the rest of the page is static.
+// The tournament lists refresh themselves; the rest of the page is static.
 export const revalidate = 120;
 
+const PRIMARY = "rounded-full bg-white px-7 py-3 font-display text-xl uppercase tracking-wide text-black transition hover:bg-[#ff3d8b] hover:text-white";
+const SECONDARY = "rounded-full border border-white/30 px-7 py-3 font-display text-xl uppercase tracking-wide text-white transition hover:border-white";
+
 const STEPS = [
-  { title: "Pick a tournament", body: "Browse upcoming and live tournaments in the Compete tab, filtered by game." },
-  { title: "Register", body: "Join solo or invite your squad with a link. Free and paid entries are marked clearly." },
-  { title: "Play your match", body: "Room details, schedules and brackets appear in the app before match time." },
-  { title: "Climb the board", body: "Results post, rankings update and rewards land in your wallet." },
+  { title: "Pick a tournament", body: "Every tournament shows its host, date, entry, prizes and free places." },
+  { title: "Enter", body: "Log in and enter solo, or add your team and share the invite link. Free and paid entries are marked clearly." },
+  { title: "Play your matches", body: "Your passes, bracket or group, and room details appear on the tournament page." },
+  { title: "See the results", body: "Results go public after the matches. The host pays the prizes straight to the winners." },
+];
+
+const HOSTING = [
+  { title: "Take entries", body: "One link and one QR poster. Teams enter on their phone and every player gets a pass." },
+  { title: "Run the day", body: "Scan passes at the gate, draw brackets or groups and send rooms only to the teams that play." },
+  { title: "Finish it properly", body: "Publish results, settle disputes in writing and show players which prizes you paid." },
 ];
 
 const FAQS = [
   {
     q: "Which games have tournaments on Hash?",
-    a: "Hash runs tournaments for BGMI, Valorant, Free Fire, EA FC, Call of Duty Mobile, Clash Royale, Tekken and PC and console titles at partner cafes. The line-up changes every week, so check the Compete tab in the app for what is live.",
+    a: "Hosts run tournaments for BGMI, Valorant, Free Fire, EA FC, Call of Duty Mobile, Clash Royale, Tekken and other PC and console titles. The line-up changes every week, so check this page for what is open.",
+  },
+  {
+    q: "Who runs the tournaments?",
+    a: "Verified hosts and gaming cafes. A verified host is a college, club, esports team or creator that Hash checked before it could publish. The host sets the rules, runs the matches and pays the prizes. Hash provides the software.",
   },
   {
     q: "Are Hash tournaments free to enter?",
-    a: "Some are free and some have an entry fee. Every tournament shows whether it is free or paid, along with the prize pool and number of slots, before you register.",
+    a: "Most are free, and some have an entry fee. Every tournament shows this before you enter. You pay an entry fee to the host or the cafe, not to Hash.",
   },
   {
     q: "Can I play solo or do I need a team?",
-    a: "Both. You can register solo, or create a squad and invite your teammates with a link from the app.",
+    a: "Both. The tournament page shows the team size. For a team event, the captain enters the team and invites the others with a link.",
   },
   {
     q: "When do I get the room ID and match details?",
-    a: "Room details, the schedule and the bracket appear in the tournament page in the app before match time, so everyone in your squad sees them in one place.",
+    a: "They appear on the tournament page before your match. Log in with the account you entered with. Only teams in that match see the room password.",
   },
   {
-    q: "How do I see results and get my rewards?",
-    a: "Results are posted in the app after each match, the leaderboard updates, and rewards go to your Hash wallet.",
+    q: "How do I see results and get my prize?",
+    a: "The host publishes the results on the tournament page. Winners tell the host where to send the prize, and the host pays it to them directly. The page of a verified host shows which prizes were paid and confirmed.",
   },
   {
-    q: "Are there esports tournaments today?",
-    a: "New tournaments open every week across BGMI, Free Fire, Valorant, COD Mobile and more. Open the Compete tab in the Hash app to see what is live today and register before slots fill.",
+    q: "What if I disagree with a result?",
+    a: "Open a dispute from your team's entry page. The host answers it in writing. If the host does not treat you fairly, you can send a complaint to Hash from the same place.",
   },
   {
     q: "Is there a gaming tournament near me?",
-    a: "Gaming cafes on Hash host tournaments at their venues as well as online events. Cafe tournaments with open entries are listed on this page, and you can enter from here. You can also book a PC or console at a gaming cafe near you to practise.",
+    a: "Each tournament says if it is online or at a venue. Gaming cafes on Hash also host tournaments, which are listed on this page. You can book a PC or console at a cafe near you to practise.",
   },
   {
-    q: "Can I earn by streaming tournaments?",
-    a: "Yes. Streamers earn HashCoins by streaming tournaments on the Hash app. You can redeem them on passes, offers and gear.",
+    q: "Can I host a tournament on Hash?",
+    a: "Yes, after Hash has verified you. Apply at host.hashforgamers.com with your email, send your PAN and one ID, and pay the verification fee once.",
   },
   {
     q: "Do I earn HashCoins for playing tournaments?",
-    a: "Yes. Joining and finishing matches earns HashCoins on top of any prize, and you can spend them on game passes, offers and gear.",
+    a: "Yes, in tournaments in the Hash app. Joining and finishing matches earns HashCoins, which you can spend on game passes, offers and gear. Streamers can earn them too.",
   },
 ];
 
@@ -90,9 +103,14 @@ export default async function TournamentsPage() {
         eyebrow="Hash tournaments"
         heading="Esports tournaments in India"
         lines={["Compete.", "Climb. Win."]}
-        body="Daily esports tournaments with real brackets, live results and rankings. Register solo or bring your squad."
+        body="Tournaments by verified hosts and gaming cafes, with real brackets, points tables and results. Enter solo or bring your squad."
         image="/images/hero-poster.jpg"
-        placement="tournaments_hero"
+        actions={
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            {cups.length > 0 && <a href={hosted.length > 0 ? "#verified-hosts" : "#cafe-tournaments"} className={PRIMARY}>See open tournaments</a>}
+            <Link href={HOST_PAGE} data-track="host_page_click" data-track-placement="tournaments_hero" className={SECONDARY}>Host a tournament</Link>
+          </div>
+        }
         aside={
           <div className="mx-auto w-full max-w-[340px] -rotate-3">
             <Image
@@ -115,7 +133,6 @@ export default async function TournamentsPage() {
             {hosts.length > 0 && <ul className="font-body mt-8 flex flex-wrap gap-3">{hosts.slice(0, 24).map((h) => (
               <li key={h.slug}><Link href={organizerPath(h.slug)} className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-4 py-2 text-sm text-white hover:border-white/40">{h.name}<BadgeCheck className="h-4 w-4 text-sky-400" aria-label="Verified" /></Link></li>
             ))}</ul>}
-            <p className="mt-6 text-sm text-white/60">You run tournaments? <a href={HOST_URL} className="text-white underline underline-offset-4">Become a verified host</a></p>
           </div>
         </section>
       )}
@@ -137,6 +154,13 @@ export default async function TournamentsPage() {
         </section>
       )}
       <InfoCards id="tournament-steps" title="How it works" items={STEPS} />
+      <InfoCards id="host-steps" title="Run your own" items={HOSTING} tone="pink" />
+      <div className="bg-[#ff3d8b] px-4 pb-24 sm:px-8">
+        <div className="mx-auto flex max-w-[1500px] flex-wrap items-center gap-x-6 gap-y-4">
+          <a href={HOST_URL} data-track="host_apply_click" data-track-placement="tournaments_host" className="rounded-full bg-black px-7 py-3 font-display text-xl uppercase tracking-wide text-white transition hover:bg-white hover:text-black">Apply as a host</a>
+          <Link href={HOST_PAGE} className="font-semibold text-black underline underline-offset-4">See how hosting works</Link>
+        </div>
+      </div>
 
       <section className="bg-black px-4 py-24 sm:px-8" aria-labelledby="t-games-title">
         <div className="mx-auto max-w-[1500px]">
@@ -163,10 +187,10 @@ export default async function TournamentsPage() {
         <div className="relative mx-auto grid max-w-[1500px] items-center gap-12 lg:grid-cols-2">
           <div>
             <MaskHeading id="t-detail-title" className="font-display text-5xl uppercase leading-[0.9] text-white sm:text-7xl">
-              Everything in one place
+              Take it with you
             </MaskHeading>
             <p className="mt-6 max-w-lg text-base leading-7 text-white/70">
-              Entry fee, prize pool, slots, teams, rules, room details and the leaderboard for every tournament, right in the app.
+              Browse tournaments by game, enter with your squad and earn HashCoins. Get the Hash app for free.
             </p>
             <StoreButtons className="mt-8" placement="tournaments_bottom" />
           </div>

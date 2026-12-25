@@ -125,6 +125,8 @@ export default function Tournament({ initial, cafe }) {
 
           {t.sponsors.length > 0 && <Block title="Sponsors"><Sponsors t={t} /></Block>}
 
+          {t.open && !t.canceled && <Block title="How it works"><HowItWorks t={t} /></Block>}
+
           {t.description && <Block title="About"><p className="whitespace-pre-line text-[15px] leading-7 text-white/75">{t.description}</p></Block>}
 
           {(t.rules || t.server || t.maps.length > 0 || t.scoring) && (
@@ -312,6 +314,25 @@ function EntryCard({ t, reload }) {
       )}
       {problem}
     </Panel>
+  );
+}
+
+/** What happens after entering, for this very tournament. */
+function HowItWorks({ t }) {
+  const who = t.solo ? "you" : "your team", prize = t.prizes.length > 0;
+  const steps = [
+    t.solo ? "Sign in and enter with your name and phone number." : "One player signs in, enters the team and sends the invite link to the others.",
+    t.fee > 0 && (t.organized ? `Pay ${entryText(t)} straight to ${t.cafe}. The payment details appear after you enter.` : `Pay ${entryText(t)} at ${t.cafe}.`),
+    (t.approval || t.fee > 0) && `${t.cafe} confirms ${who}. This page then says that your place is safe.`,
+    t.online ? `Be online on ${when(t.startAt)}. Your matches and room details appear on this page.`
+      : `Come to ${t.venue || t.cafe} on ${when(t.startAt)}${t.organized ? " and show your pass at the gate. Each player has one" : ""}.`,
+    `Play. ${t.points ? "The points table" : "The bracket"} on this page is updated after each match.`,
+    t.organized ? `See the results here.${prize ? ` Winners tell ${t.cafe} where to send the prize.` : ""} If something is wrong, open a dispute from your entry.` : `See the results here.${prize ? ` ${t.cafe} gives the prizes.` : ""}`,
+  ].filter(Boolean);
+  return (
+    <ol className="space-y-3">
+      {steps.map((step, i) => <li key={step} className="flex gap-4 text-[15px] leading-7 text-white/75"><span className="w-5 shrink-0 text-right font-semibold text-white">{i + 1}</span>{step}</li>)}
+    </ol>
   );
 }
 

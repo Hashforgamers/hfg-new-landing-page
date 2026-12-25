@@ -8,8 +8,14 @@ import NavBar from "@/components/landing/NavBar";
 import PageHero from "@/components/landing/PageHero";
 import ScrollProgress from "@/components/landing/ScrollProgress";
 import StoreButtons from "@/components/landing/StoreButtons";
+import TournamentCard from "@/components/play/TournamentCard";
 import { TOURNAMENT_GAMES, getTournamentGame } from "@/lib/games";
+import { listTournaments } from "@/lib/server/tournaments";
 import { SITE_URL, buildPageMetadata } from "@/lib/site";
+import { HOST_PAGE, gameName } from "@/lib/tournaments";
+
+// The list of open tournaments refreshes itself.
+export const revalidate = 120;
 
 export function generateStaticParams() {
   return TOURNAMENT_GAMES.map((g) => ({ game: g.slug }));
@@ -24,6 +30,7 @@ export async function generateMetadata({ params }) {
 export default async function GameTournamentsPage({ params }) {
   const g = getTournamentGame((await params).game);
   if (!g) notFound();
+  const open = (await listTournaments({ limit: 100 })).filter((t) => t.phase !== "completed" && !t.canceled && gameName(t.game).startsWith(g.name)).slice(0, 8);
   const others = TOURNAMENT_GAMES.filter((o) => o.slug !== g.slug);
   return (
     <AppShell>
@@ -48,6 +55,14 @@ export default async function GameTournamentsPage({ params }) {
         image="/images/hero-poster.jpg"
         placement={`tournaments_${g.slug}_hero`}
       />
+      {open.length > 0 && (
+        <section className="bg-black px-4 py-20 sm:px-8" aria-labelledby={`${g.slug}-open`}>
+          <div className="mx-auto max-w-[1500px]">
+            <h2 id={`${g.slug}-open`} className="font-display text-5xl uppercase leading-none text-white sm:text-7xl">Open now</h2>
+            <ul className="font-body mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{open.map((t) => <li key={t.id}><TournamentCard t={t} /></li>)}</ul>
+          </div>
+        </section>
+      )}
       <InfoCards id={`${g.slug}-steps`} title={`How to join a ${g.name} tournament`} items={g.steps} />
 
       <section className="bg-black px-4 py-24 sm:px-8" aria-labelledby={`${g.slug}-format`}>
@@ -84,6 +99,11 @@ export default async function GameTournamentsPage({ params }) {
                 </Link>
               </li>
             ))}
+            <li>
+              <Link href={HOST_PAGE} className="inline-block rounded-full border border-white/20 px-5 py-2 font-display text-lg uppercase text-white transition hover:border-white hover:bg-white hover:text-black">
+                Host a tournament
+              </Link>
+            </li>
             <li>
               <Link href="/tournaments" className="inline-block rounded-full border border-white/20 px-5 py-2 font-display text-lg uppercase text-white transition hover:border-white hover:bg-white hover:text-black">
                 All esports tournaments

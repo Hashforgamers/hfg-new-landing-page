@@ -7,6 +7,7 @@ import { ChevronDown, Menu, Repeat2, X } from 'lucide-react';
 import { PATH_LABEL, PATH_NAV, setPath } from '@/lib/paths';
 import usePath from '@/components/landing/usePath';
 import { SITE_DOWNLOAD_URL, SITE_LOGO } from '@/lib/site';
+import { HOST_PAGE } from '@/lib/tournaments';
 
 // The first links show in the bar; the rest go under "More" so the bar never wraps.
 const INLINE_COUNT = 4;
@@ -14,8 +15,9 @@ const INLINE_COUNT = 4;
 const LINKS = [
   { href: '/book', label: 'Book a cafe' },
   { href: '/marketplace', label: 'Marketplace' },
-  { href: '/#tournaments', label: 'Tournaments' },
+  { href: '/tournaments', label: 'Tournaments' },
   { href: '/#for-cafes', label: 'For cafes' },
+  { href: HOST_PAGE, label: 'Host a tournament' },
   { href: '/blog', label: 'News' },
   { href: '/#features', label: 'Features' },
   { href: '/#how-it-works', label: 'How it works' },

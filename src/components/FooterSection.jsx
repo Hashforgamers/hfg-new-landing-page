@@ -4,6 +4,7 @@ import React from 'react';
 import Link from '@/components/SiteLink';
 import { Instagram, Twitter, Linkedin, Youtube } from 'lucide-react';
 import { SITE_DOWNLOAD_URL, SITE_ONBOARD_URL } from '@/lib/site';
+import { HOST_PAGE, HOST_URL } from '@/lib/tournaments';
 
 const Footer = ({
   compact = false,
@@ -49,6 +50,8 @@ const Footer = ({
     {
       title: 'For Business',
       links: [
+        { label: 'Host a Tournament', href: HOST_PAGE },
+        { label: 'Host Sign In', href: HOST_URL },
         { label: 'Onboard Your Cafe', href: SITE_ONBOARD_URL },
         { label: 'Cafe Cost Calculator', href: '/gaming-cafe-cost-calculator' },
         { label: 'Cafe Management Software', href: '/gaming-cafe-software' },

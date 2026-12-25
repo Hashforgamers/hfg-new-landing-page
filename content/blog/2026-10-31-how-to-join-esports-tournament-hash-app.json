@@ -14,15 +14,15 @@
   "body": [
     {
       "type": "p",
-      "text": "Esports tournaments in India often run through group chats, spreadsheets and screenshots. Hash puts the whole thing in one app: the line-up, registration, room details, results and rewards. Here is how to join your first tournament."
+      "text": "Esports tournaments in India often run through group chats, spreadsheets and screenshots. Hash puts the whole thing in one place: the line-up, entry, room details and results. Here is how to join your first tournament."
     },
     {
       "type": "h2",
-      "text": "1. Get the Hash app"
+      "text": "1. Make a Hash account"
     },
     {
       "type": "p",
-      "text": "Hash is free on Android and iOS. Sign up with your mobile number and set up your player profile."
+      "text": "A Hash account is free. Log in on hashforgamers.com, or get the Hash app on Android or iOS."
     },
     {
       "type": "h2",
@@ -30,11 +30,11 @@
     },
     {
       "type": "p",
-      "text": "Open the Compete tab to browse upcoming and live tournaments, and filter by game. Hash runs tournaments for [BGMI](/tournaments/bgmi), [Valorant](/tournaments/valorant), [Free Fire](/tournaments/free-fire), [EA FC](/tournaments/ea-fc), [Call of Duty Mobile](/tournaments/cod-mobile), [Clash Royale](/tournaments/clash-royale), [Tekken](/tournaments/tekken) and PC and console titles at partner gaming cafes. The line-up changes every week."
+      "text": "Open the [tournaments page](/tournaments) to see what is open, or browse the Compete tab in the app. Verified hosts and gaming cafes run tournaments for [BGMI](/tournaments/bgmi), [Valorant](/tournaments/valorant), [Free Fire](/tournaments/free-fire), [EA FC](/tournaments/ea-fc), [Call of Duty Mobile](/tournaments/cod-mobile), [Clash Royale](/tournaments/clash-royale), [Tekken](/tournaments/tekken) and PC and console titles at partner gaming cafes. The line-up changes every week."
     },
     {
       "type": "p",
-      "text": "Each tournament page shows the entry fee (or that it is free), the prize pool, the number of slots, the teams already registered, the rules and the leaderboard, so you know exactly what you are signing up for."
+      "text": "Each tournament page shows who hosts it, the entry fee (or that it is free), any prizes, the number of slots, the teams already in and the rules, so you know exactly what you are signing up for. You pay an entry fee to the host, not to Hash."
     },
     {
       "type": "h2",
@@ -50,7 +50,7 @@
     },
     {
       "type": "p",
-      "text": "Before match time, the room details, schedule and bracket appear in the tournament page in the app. Everyone in your squad sees the same information, so nobody misses the room ID."
+      "text": "Before match time, the room details, schedule and bracket appear on the tournament page. Your team also gets passes, which you show at the gate when the tournament is at a venue. Everyone in your squad sees the same information, so nobody misses the room ID."
     },
     {
       "type": "h2",
@@ -58,7 +58,7 @@
     },
     {
       "type": "p",
-      "text": "After each match, results are posted in the app and the leaderboard updates. Rewards go to your Hash wallet."
+      "text": "After each match, the host enters the results and the bracket or points table updates. If something is wrong, open a dispute and the host answers it. The host pays any prizes straight to the winners."
     },
     {
       "type": "h2",
@@ -75,10 +75,10 @@
     {
       "type": "ul",
       "items": [
-        "Read the rules tab before you register, especially for team size and device requirements.",
+        "Read the rules before you register, especially for team size and device requirements.",
         "Join a free tournament first to learn how room details and results work.",
-        "Make sure every squad member has the Hash app installed before match day.",
-        "Turn on notifications so you see room details as soon as they are posted."
+        "Send every squad member the invite link before match day, so each of them has a pass.",
+        "Keep the tournament page open on match day, so you see room details as soon as they are posted."
       ]
     }
   ],

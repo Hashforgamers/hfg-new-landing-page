@@ -10,10 +10,11 @@ export const PATH_EVENT = 'hash:path';
 
 export const PATH_NAV = {
   gamer: [
-    { href: '#tournaments', label: 'Tournaments' },
+    { href: '/tournaments', label: 'Tournaments' },
     { href: '/book', label: 'Book a cafe' },
     { href: '/marketplace', label: 'Marketplace' },
     { href: '/mumbai-surfer', label: 'Mumbai Surfer' },
+    { href: '/host-a-tournament', label: 'Host a tournament' },
     { href: '#features', label: 'Features' },
     { href: '#how-it-works', label: 'How it works' },
     { href: '/blog', label: 'News' },

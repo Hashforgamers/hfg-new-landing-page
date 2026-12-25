@@ -42,19 +42,19 @@ const supportTopics = [
     icon: Trophy,
     title: "Tournaments",
     text:
-      "Help with tournament registration, brackets, match schedules, results, rankings, and prize-related questions.",
+      "Help with entries, passes, brackets, match schedules and results. The host of a tournament decides disputes and pays its prizes. Write to us if a host does not answer.",
   },
   {
     icon: Swords,
     title: "Matches",
     text:
-      "Support for room details, opponent coordination, result submissions, disputes, and match verification.",
+      "Room details, opponents and results are on the tournament page. Open a dispute there and the host answers it.",
   },
   {
     icon: ShieldCheck,
     title: "Payments",
     text:
-      "Support for entry fees, payment status, invoices, failed transactions, and cafe booking charges.",
+      "Support for cafe booking charges, payment status, invoices and failed transactions. You pay a tournament entry fee to its host, so ask the host about it.",
   },
   {
     icon: Headphones,
@@ -80,6 +80,13 @@ const faqItems = [
     question: "What should I include for tournament issues?",
     answer:
       "Share the tournament name, match round, team or player name, opponent details, and any screenshots that show the bracket, score, room, or result screen.",
+  },
+  {
+    question: "I want to host tournaments. Where do I start?",
+    answer:
+      "Apply in Hash Tournaments with your email. Hash checks who you are, and then you can publish tournaments.",
+    link: "/host-a-tournament",
+    linkLabel: "See how hosting works",
   },
   {
     question: "Can I request account deletion from the web?",

@@ -46,7 +46,7 @@ export const FEATURES = [
     id: "tournaments",
     kicker: "01 / Compete",
     title: "Tournaments",
-    body: "Daily esports tournaments and contests with real brackets, live results, rankings and prize pools. Register solo or with your squad in seconds.",
+    body: "Esports tournaments by verified hosts and gaming cafes, with real brackets, points tables and results. Enter solo or with your squad.",
     image: "/images/app/tournaments.webp",
     alt: "Hash app Compete tab showing a live BGMI tournament and upcoming tournaments",
     fit: "contain",
@@ -93,7 +93,7 @@ export const FEATURES = [
     id: "wallet",
     kicker: "06 / Pay",
     title: "Wallet",
-    body: "One wallet for entry fees, bookings and payouts, with clear invoices.",
+    body: "One wallet for your cafe bookings and passes, with clear invoices.",
     accent: "from-violet-600/80",
     size: "sm",
   },
@@ -111,7 +111,7 @@ export const STEPS = [
   { n: "01", title: "Download", body: "Get Hash free on Android or iOS and sign in with your phone number." },
   { n: "02", title: "Pick your fight", body: "Join a tournament or book a gaming cafe slot near you." },
   { n: "03", title: "Play", body: "Get room details or walk in. Your slot and squad are ready." },
-  { n: "04", title: "Get paid", body: "Results post, rankings update and rewards land in your wallet." },
+  { n: "04", title: "Win", body: "Results go public and rankings update. The host pays the prizes straight to the winners." },
 ];
 
 export const TICKER = [
@@ -230,7 +230,11 @@ export const FAQS = [
   },
   {
     q: "How do I join a gaming tournament on Hash?",
-    a: "Download the Hash app, open the Tournaments tab, pick an event, and register solo or with your team. Room details, schedules and results all appear in the app.",
+    a: "Open the tournaments page on hashforgamers.com, pick a tournament and enter solo or with your team. Your rooms, matches and results appear on the tournament page. You can also find tournaments in the Hash app.",
+  },
+  {
+    q: "Can I host my own tournament on Hash?",
+    a: "Yes. Colleges, clubs, esports teams and creators can apply at host.hashforgamers.com. Hash checks who you are first. Then you get an entry page, team passes, brackets, points tables, results and dispute handling in one place.",
   },
   {
     q: "Can I book a gaming cafe near me with Hash?",
@@ -238,7 +242,7 @@ export const FAQS = [
   },
   {
     q: "Is the Hash app free?",
-    a: "Yes. Hash is free to download on Android and iOS. Some tournaments have an entry fee, and cafe bookings are charged at the cafe's rate.",
+    a: "Yes. Hash is free to download on Android and iOS. Some tournaments have an entry fee, which you pay to the host, and cafe bookings are charged at the cafe's rate.",
   },
   {
     q: "What are HashCoins?",
