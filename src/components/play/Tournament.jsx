@@ -5,6 +5,7 @@ import Link from "@/components/SiteLink";
 import { BadgeCheck, Banknote, CalendarDays, Check, MapPin, Navigation, Swords, Trophy, Users } from "lucide-react";
 import { secureCall } from "@/lib/secure/client";
 import { cupPath, entryText, gameName, organizerPath, place, prizeText, roundName, statusLine, when } from "@/lib/tournaments";
+import { track as siteTrack } from "@/lib/analytics";
 import { track } from "@/lib/analytics-client";
 import { useAuth, useRequireLogin } from "./PlayShell";
 import { ShareMenu } from "./ProductDetail";
@@ -34,6 +35,11 @@ export default function Tournament({ initial, cafe }) {
       document.removeEventListener("visibilitychange", tick);
     };
   }, [over, reload]);
+
+  // Which tournaments people look at, by game and host type. Entries follow as tournament_entry_sent.
+  useEffect(() => {
+    track("Tournament Viewed", { event_id: initial.id, game: initial.game, phase: initial.phase, by_host: initial.organized, paid: initial.fee > 0 });
+  }, [initial.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const status = statusLine(t);
   const presenter = t.sponsors.find((s) => s.main);
@@ -82,7 +88,7 @@ export default function Tournament({ initial, cafe }) {
 
           {t.news?.length > 0 && !t.canceled && (
             <Block title="From the host">
-              <ul className="space-y-2">{t.news.slice(0, 5).map((n) => <li key={n.at} className="rounded-[20px] border border-white/[0.08] bg-[#0e0e12] px-5 py-3.5"><p className="whitespace-pre-line break-words text-[15px] leading-6 text-white/85">{n.text}</p><p className="mt-1 text-xs text-white/45">{when(n.at)}</p></li>)}</ul>
+              <ul className="space-y-2">{t.news.slice(0, 5).map((n) => <li key={n.at} className="rounded-[20px] border border-white/[0.08] bg-[#0e0e12] px-5 py-3.5"><p className="whitespace-pre-line break-words text-[15px] leading-6 text-white/85">{n.text}</p><p className="mt-1 text-xs text-white/60">{when(n.at)}</p></li>)}</ul>
             </Block>
           )}
 
@@ -263,6 +269,8 @@ function EntryCard({ t, reload }) {
     try {
       const data = await secureCall(`tournament.${name}`, { id: t.id, ...args });
       setEntry(data.entry);
+      // The gateway sends its own "Tournament Entered" to Segment; this one lets Google Analytics tie the entry to the visit.
+      if (name === "enter" || name === "join") siteTrack(name === "enter" ? "tournament_entry_sent" : "tournament_team_joined_web", { event_id: t.id, game: t.game, paid: t.fee > 0, platform: "web" });
       reload(true);
       return true;
     } catch (e) {
@@ -284,7 +292,8 @@ function EntryCard({ t, reload }) {
   const canJoin = team && !t.solo && t.phase !== "completed" && !drawn;
   if (!canJoin && !t.open) {
     return (
-      <Panel>
+      // On a phone the results come first, and the line above the title already says "Finished".
+      <Panel className={t.phase === "completed" && !problem ? "hidden lg:block" : ""}>
         <h2 className="text-xl font-semibold text-white">{t.phase === "completed" ? "This tournament is over" : t.spotsLeft === 0 ? "All places are taken" : "Online entries are closed"}</h2>
         <p className="mt-2 text-[15px] leading-7 text-white/70">{t.phase === "completed" ? "See the results on this page." : t.organized ? `${t.cafe} no longer takes teams here.` : `Ask at ${t.cafe} if a team drops out or walk-ins are still possible.`}</p>
         <Link href="/tournaments" className={buttonClass({ variant: "subtle", className: "mt-5" })}>Other tournaments</Link>
@@ -473,26 +482,33 @@ function MyEntry({ t, entry, act, busy }) {
   );
 }
 
+/** The lines from a match to the one its winner plays next. */
+const bracketLines = (round, slot, rounds) => cx(
+  round > 0 && "before:absolute before:right-full before:top-1/2 before:w-4 before:border-t before:border-white/25",
+  round < rounds - 1 && "after:absolute after:left-full after:h-1/2 after:w-4 after:border-r after:border-white/25",
+  round < rounds - 1 && (slot % 2 ? "after:bottom-1/2 after:rounded-br-lg after:border-b" : "after:top-1/2 after:rounded-tr-lg after:border-t"),
+);
+
 function Bracket({ matches }) {
   const last = Math.max(...matches.map((m) => m.round));
   const rounds = Array.from({ length: last }, (_, i) => matches.filter((m) => m.round === i + 1).sort((a, b) => a.number - b.number));
   const row = (m, id, name, score) => (
-    <span className={cx("flex items-center justify-between gap-3 px-4 py-2 text-[14px]", m.winner && m.winner === id ? "font-semibold text-white" : m.winner || !id ? "text-white/40" : "text-white/85")}>
+    <span className={cx("flex items-center justify-between gap-3 px-4 py-2 text-[14px]", m.winner && m.winner === id ? "font-semibold text-white" : m.winner || !id ? "text-white/55" : "text-white/85")}>
       <span className="truncate">{name || "To be decided"}</span>
       <span className="flex items-center gap-1.5 tabular-nums">{score ?? ""}{m.winner && m.winner === id && <Check className="h-3.5 w-3.5 text-emerald-300" aria-label="Won" />}</span>
     </span>
   );
   return (
-    <div className="flex gap-4 overflow-x-auto pb-2" tabIndex={0} role="region" aria-label="Bracket">
+    <div className="flex gap-8 overflow-x-auto pb-2" tabIndex={0} role="region" aria-label="Bracket">
       {rounds.map((round, i) => (
-        <div key={i} className="flex w-[220px] shrink-0 flex-col">
+        <div key={i} className="flex min-w-[210px] max-w-[360px] flex-1 flex-col">
           <h3 className="mb-3 text-[13px] font-medium text-white/50">{roundName(i + 1, last)}</h3>
-          <ul className="flex flex-1 flex-col justify-around gap-3">
-            {round.map((m) => (
-              <li key={m.id} className="divide-y divide-white/[0.08] overflow-hidden rounded-2xl border border-white/[0.1] bg-[#0e0e12]">
+          <ul className="grid flex-1 auto-rows-fr">
+            {round.map((m, slot) => (
+              <li key={m.id} className={cx("relative flex flex-col justify-center py-1.5", bracketLines(i, slot, last))}><div className="divide-y divide-white/[0.08] overflow-hidden rounded-2xl border border-white/[0.1] bg-[#0e0e12]">
                 {m.bye ? <span className="block px-4 py-2 text-[14px] text-white/85">{m.aName || m.bName}<span className="block text-xs text-white/50">Goes to the next round</span></span>
                   : <>{row(m, m.a, m.aName, m.aScore)}{row(m, m.b, m.bName, m.bScore)}</>}
-              </li>
+              </div></li>
             ))}
           </ul>
         </div>

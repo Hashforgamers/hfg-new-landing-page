@@ -13,8 +13,8 @@ import StoreButtons from "@/components/landing/StoreButtons";
 import TournamentCard from "@/components/play/TournamentCard";
 import { GAMES } from "@/lib/landing";
 import { listOrganizers, listTournaments } from "@/lib/server/tournaments";
-import { breadcrumbLd, buildPageMetadata } from "@/lib/site";
-import { HOST_PAGE, HOST_URL, organizerPath } from "@/lib/tournaments";
+import { breadcrumbLd, buildPageMetadata, itemListLd } from "@/lib/site";
+import { HOST_PAGE, HOST_URL, cupPath, organizerPath } from "@/lib/tournaments";
 import { BadgeCheck } from "lucide-react";
 
 export const metadata = buildPageMetadata({
@@ -22,6 +22,7 @@ export const metadata = buildPageMetadata({
   description:
     "Join esports tournaments in India by verified hosts and gaming cafes: BGMI, Valorant, Free Fire, EA FC and more. Free and paid entry, squads, rooms and results.",
   path: "/tournaments",
+  image: "/images/og-tournaments.jpg",
   keywords: ["esports tournaments India", "esports tournament app", "online gaming tournaments in India", "gaming tournament app", "BGMI tournament app", "Free Fire tournament app", "Valorant tournament India", "free entry tournament", "free entry tournaments India", "esports tournament today", "online tournament today", "gaming tournament near me", "tournament app to earn rewards"],
 });
 
@@ -95,7 +96,7 @@ export default async function TournamentsPage() {
   const hosted = [...byHosts.filter((t) => t.phase !== "completed"), ...byHosts.filter((t) => t.phase === "completed").slice(0, 4)];
   return (
     <AppShell>
-      <JsonLd data={breadcrumbLd("Esports Tournaments", "/tournaments")} />
+      <JsonLd data={[breadcrumbLd("Esports Tournaments", "/tournaments"), ...itemListLd("Esports tournaments on Hash", [...hosted, ...next].map((t) => ({ name: t.title, path: cupPath(t.id) })))]} />
       <ScrollProgress />
       <NavBar />
       <PageHero
@@ -167,7 +168,7 @@ export default async function TournamentsPage() {
               </li>
             ))}
           </ul>
-          <p className="mt-6 text-xs leading-6 text-white/40">Game titles are trademarks of their respective owners. Line-ups change weekly.</p>
+          <p className="mt-6 text-xs leading-6 text-white/60">Game titles are trademarks of their respective owners. Line-ups change weekly.</p>
         </div>
       </section>
 

@@ -150,6 +150,14 @@ export function buildPageMetadata({
   };
 }
 
+/** ItemList schema, so Google understands a page as a list of tournaments. Nothing for an empty list. */
+export const itemListLd = (name, items) => (items.length ? [{
+  "@context": "https://schema.org",
+  "@type": "ItemList",
+  name,
+  itemListElement: items.map((item, i) => ({ "@type": "ListItem", position: i + 1, name: item.name, url: `${SITE_URL}${item.path}` })),
+}] : []);
+
 // BreadcrumbList schema for a page one level below home.
 export function breadcrumbLd(name, path) {
   return {

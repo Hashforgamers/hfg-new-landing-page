@@ -7,7 +7,7 @@ import MaskHeading from "@/components/landing/MaskHeading";
 import NavBar from "@/components/landing/NavBar";
 import PageHero from "@/components/landing/PageHero";
 import ScrollProgress from "@/components/landing/ScrollProgress";
-import { breadcrumbLd, buildPageMetadata } from "@/lib/site";
+import { SITE_NAME, SITE_URL, breadcrumbLd, buildPageMetadata } from "@/lib/site";
 import { HOST_PAGE, HOST_TERMS_URL, HOST_URL } from "@/lib/tournaments";
 
 export const metadata = buildPageMetadata({
@@ -15,8 +15,21 @@ export const metadata = buildPageMetadata({
   description:
     "Host an esports tournament for your college, club or team: online entries, QR passes, brackets, points tables, results, disputes and sponsors in one place.",
   path: HOST_PAGE,
+  image: "/images/og-host.jpg",
   keywords: ["host esports tournament", "how to organise an esports tournament", "college esports tournament", "BGMI tournament organiser", "tournament management software India", "tournament bracket maker"],
 });
+
+const SERVICE = {
+  "@context": "https://schema.org",
+  "@type": "Service",
+  name: "Hash Tournaments",
+  serviceType: "Esports tournament hosting software",
+  description: "Software for colleges, clubs and esports teams to take entries, scan passes, run brackets and points tables, and publish results.",
+  url: `${SITE_URL}${HOST_PAGE}`,
+  areaServed: { "@type": "Country", name: "India" },
+  provider: { "@type": "Organization", name: SITE_NAME, url: SITE_URL },
+  audience: { "@type": "Audience", audienceType: "Colleges, gaming communities, esports teams and creators" },
+};
 
 const WIDE = { width: 1760, height: 1100 };
 /** The whole way, in the order in which a host does it. */
@@ -71,7 +84,7 @@ function Actions({ placement }) {
 export default function HostTournamentPage() {
   return (
     <AppShell>
-      <JsonLd data={breadcrumbLd("Host a Tournament", HOST_PAGE)} />
+      <JsonLd data={[breadcrumbLd("Host a Tournament", HOST_PAGE), SERVICE]} />
       <ScrollProgress />
       <NavBar />
       <PageHero

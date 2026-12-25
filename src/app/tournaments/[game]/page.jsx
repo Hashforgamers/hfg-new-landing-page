@@ -11,8 +11,8 @@ import StoreButtons from "@/components/landing/StoreButtons";
 import TournamentCard from "@/components/play/TournamentCard";
 import { TOURNAMENT_GAMES, getTournamentGame } from "@/lib/games";
 import { listTournaments } from "@/lib/server/tournaments";
-import { SITE_URL, buildPageMetadata } from "@/lib/site";
-import { HOST_URL, gameName } from "@/lib/tournaments";
+import { SITE_URL, buildPageMetadata, itemListLd } from "@/lib/site";
+import { HOST_URL, cupPath, gameName } from "@/lib/tournaments";
 
 // The list of open tournaments refreshes itself.
 export const revalidate = 120;
@@ -24,7 +24,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }) {
   const g = getTournamentGame((await params).game);
   if (!g) return {};
-  return buildPageMetadata({ title: g.title, description: g.description, path: `/tournaments/${g.slug}`, keywords: g.keywords });
+  return buildPageMetadata({ title: g.title, description: g.description, path: `/tournaments/${g.slug}`, image: "/images/og-tournaments.jpg", keywords: g.keywords });
 }
 
 export default async function GameTournamentsPage({ params }) {
@@ -35,7 +35,7 @@ export default async function GameTournamentsPage({ params }) {
   return (
     <AppShell>
       <JsonLd
-        data={{
+        data={[...itemListLd(`Open ${g.name} tournaments`, open.map((t) => ({ name: t.title, path: cupPath(t.id) }))), {
           "@context": "https://schema.org",
           "@type": "BreadcrumbList",
           itemListElement: [
@@ -43,7 +43,7 @@ export default async function GameTournamentsPage({ params }) {
             { "@type": "ListItem", position: 2, name: "Esports Tournaments", item: `${SITE_URL}/tournaments` },
             { "@type": "ListItem", position: 3, name: `${g.name} Tournaments`, item: `${SITE_URL}/tournaments/${g.slug}` },
           ],
-        }}
+        }]}
       />
       <ScrollProgress />
       <NavBar />
@@ -110,7 +110,7 @@ export default async function GameTournamentsPage({ params }) {
               </Link>
             </li>
           </ul>
-          <p className="mt-6 text-xs leading-6 text-white/40">Game titles are trademarks of their respective owners. Hash is not affiliated with the game publishers.</p>
+          <p className="mt-6 text-xs leading-6 text-white/60">Game titles are trademarks of their respective owners. Hash is not affiliated with the game publishers.</p>
         </div>
       </section>
     </AppShell>

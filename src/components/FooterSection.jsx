@@ -140,7 +140,7 @@ const Footer = ({
         </div>
 
         <div className="mt-14 flex flex-col-reverse items-start justify-between gap-6 border-t border-white/15 pt-8 sm:flex-row sm:items-center">
-          <p className="font-tech text-[11px] uppercase tracking-[0.2em] text-white/40">
+          <p className="font-tech text-[11px] uppercase tracking-[0.2em] text-white/60">
             © {new Date().getFullYear()} Hash For Gamers · Made in India
           </p>
           <div className="flex gap-3">

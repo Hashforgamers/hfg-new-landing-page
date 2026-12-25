@@ -5,7 +5,7 @@ import { Breadcrumbs, Container, breadcrumbsLd } from "@/components/play/parts";
 import { Empty } from "@/components/play/ui";
 import { loadCafes } from "@/lib/server/ops/booking";
 import { loadTournament } from "@/lib/server/tournaments";
-import { SITE_OG_IMAGE, SITE_URL, buildPageMetadata } from "@/lib/site";
+import { SITE_URL, buildPageMetadata } from "@/lib/site";
 import { cupPath, entryText, gameName, isTournamentId, organizerPath, prizeText, when } from "@/lib/tournaments";
 import { cafeLocality, cafePath } from "@/lib/verticals";
 
@@ -19,6 +19,8 @@ async function getTournament(id) {
   }
 }
 
+const sharePicture = (id) => `${cupPath(id)}/share.png`;
+
 export async function generateMetadata({ params }) {
   const { id } = await params;
   const t = await getTournament(id);
@@ -28,7 +30,7 @@ export async function generateMetadata({ params }) {
     title: `${t.title}: ${gameName(t.game)} Tournament ${t.organized ? "by" : "at"} ${t.cafe}`,
     description: `${t.online ? "Online " : ""}${gameName(t.game)} tournament ${t.organized ? "by" : "at"} ${t.cafe}, ${when(t.startAt, { year: true })}. ${t.fee > 0 ? `Entry ${entryText(t)}.` : "Free entry."}${first ? ` 1st prize ${prizeText(first)}.` : ""} Enter online, then follow the matches and results.`,
     path: cupPath(t.id),
-    image: t.banner || undefined,
+    image: t.banner || sharePicture(t.id),
     keywords: [`${gameName(t.game)} tournament`, `${t.cafe} tournament`, t.organized ? "online esports tournament India" : "gaming cafe tournament"],
     noIndex: t.canceled,
   });
@@ -57,10 +59,10 @@ export default async function CupPage({ params }) {
     description: t.description || `${gameName(t.game)} tournament ${t.organized ? "by" : "at"} ${t.cafe}.`,
     startDate: t.startAt,
     endDate: t.endAt,
-    image: [t.banner || `${SITE_URL}${SITE_OG_IMAGE}`],
+    image: [t.banner || `${SITE_URL}${sharePicture(t.id)}`],
     eventAttendanceMode: `https://schema.org/${t.online ? "Online" : "Offline"}EventAttendanceMode`,
     eventStatus: `https://schema.org/${t.canceled ? "EventCancelled" : "EventScheduled"}`,
-    location: t.organized ? (t.online ? { "@type": "VirtualLocation", url } : { "@type": "Place", name: t.venue, address: t.venue }) : {
+    location: t.organized ? (t.online ? { "@type": "VirtualLocation", url } : { "@type": "Place", name: t.venue, address: { "@type": "PostalAddress", streetAddress: t.venue, addressCountry: "IN" } }) : {
       "@type": "Place",
       name: t.cafe,
       address: {
@@ -69,6 +71,8 @@ export default async function CupPage({ params }) {
       },
     },
     organizer: { "@type": "Organization", name: t.cafe, url: cafe ? `${SITE_URL}${cafePath(cafe)}` : t.host?.verified ? `${SITE_URL}${organizerPath(t.host.slug)}` : SITE_URL },
+    ...(t.teams.length ? { competitor: t.teams.slice(0, 50).map((x) => ({ "@type": t.solo ? "Person" : "SportsTeam", name: x.name })) } : {}),
+    isAccessibleForFree: !t.fee,
     offers: {
       "@type": "Offer", url, price: t.fee, priceCurrency: "INR", availability: `https://schema.org/${t.open ? "InStock" : "SoldOut"}`,
     },
