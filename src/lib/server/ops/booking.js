@@ -4,6 +4,7 @@ import { istToday, v, ValidationError } from "@/lib/server/validate";
 import { openIntent, sealIntent } from "@/lib/secure/server-crypto";
 import { claimOnce } from "@/lib/secure/store";
 import { log } from "@/lib/secure/http";
+import { socialLinks } from "@/lib/socials";
 import { hfgToken } from "@/lib/server/hfg-token";
 
 /* ---------------------------------------------------------------- cache */
@@ -99,6 +100,8 @@ export function publicCafe(raw) {
     games: [...new Set((raw.games || []).map((g) => String(g || "").trim()).filter(Boolean))].slice(0, 40),
     amenities: [...new Set((raw.amenities || []).filter((a) => a.available).map((a) => amenityLabel(a.name)).filter(Boolean))].slice(0, 12),
     images: galleryUrls(raw.images),
+    about: String(raw.about || "").slice(0, 400),
+    social: socialLinks(raw.social_links),
     payAtCafe: Boolean(raw.accepted_payment_methods?.pay_in_cafe),
     hashPass: Boolean(raw.accepted_payment_methods?.hash_global_pass),
     cafePass: Boolean(raw.accepted_payment_methods?.cafe_specific_pass),
