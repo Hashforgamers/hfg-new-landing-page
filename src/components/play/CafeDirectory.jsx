@@ -7,6 +7,7 @@ import { track } from "@/lib/analytics-client";
 import { cafeItem, search, selectItem, viewItemList } from "@/lib/commerce";
 import { cafeLocality, cafePath } from "@/lib/verticals";
 import { Chip, Empty, cx, formatTime } from "./ui";
+import { originalPhoto, photo } from "@/lib/photo";
 
 function openNow(cafe) {
   if (!cafe.opens || !cafe.closes) return null;
@@ -46,7 +47,9 @@ export function CafeCard({ cafe, priority = false, onSelect }) {
         {cafe.images?.[0] ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={cafe.images[0]}
+            src={photo(cafe.images[0], 800)}
+            onError={originalPhoto(cafe.images[0])}
+            decoding="async"
             alt={`${cafe.name}${locality ? `, ${locality}` : ""}`}
             loading={priority ? "eager" : "lazy"}
             className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
@@ -55,7 +58,7 @@ export function CafeCard({ cafe, priority = false, onSelect }) {
           // No photos yet: branded artwork instead of bare initials.
           <div className="relative flex h-full flex-col items-center justify-center gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/images/hero-poster.jpg" alt="" aria-hidden className="absolute inset-0 h-full w-full object-cover opacity-35 blur-[2px]" />
+            <img src="/images/hero-poster.jpg" loading="lazy" decoding="async" alt="" aria-hidden className="absolute inset-0 h-full w-full object-cover opacity-35 blur-[2px]" />
             <span className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-black/40" aria-hidden />
             <span className="relative flex h-12 w-12 items-center justify-center rounded-2xl border border-white/15 bg-black/50 backdrop-blur-md">
               <Gamepad2 className="h-6 w-6 text-white/85" aria-hidden />

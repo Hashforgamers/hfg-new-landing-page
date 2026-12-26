@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Gamepad2, Images } from "lucide-react";
 import { Lightbox } from "./ProductDetail";
 import { cx } from "./ui";
+import { originalPhoto, photo } from "@/lib/photo";
 
 /**
  * Cafe photos, kept compact so the booking flow stays in view. Desktop: one main
@@ -23,7 +24,7 @@ export default function CafeGallery({ images, name }) {
         {images.map((src, i) => (
           <button key={src} type="button" onClick={() => setOpen(i)} className={cx("aspect-[16/10] shrink-0 snap-center overflow-hidden rounded-[20px] bg-white/[0.04]", images.length === 1 ? "w-full" : "w-[85%] sm:w-[60%]")} aria-label={`Open photo ${i + 1}`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={src} alt={alt(i)} loading={i < 2 ? "eager" : "lazy"} className="h-full w-full object-cover" />
+            <img src={photo(src, 1200)} onError={originalPhoto(src)} alt={alt(i)} loading={i < 2 ? "eager" : "lazy"} className="h-full w-full object-cover" />
           </button>
         ))}
       </div>
@@ -32,12 +33,12 @@ export default function CafeGallery({ images, name }) {
       <div className={cx("hidden h-[320px] gap-2 overflow-hidden rounded-[24px] lg:grid xl:h-[360px]", side.length ? "grid-cols-3 grid-rows-2" : "grid-cols-1")}>
         <button type="button" onClick={() => setOpen(0)} className={cx("group overflow-hidden bg-white/[0.04]", side.length && "col-span-2 row-span-2")} aria-label="Open photo 1">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={images[0]} alt={alt(0)} className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.02]" />
+          <img src={photo(images[0], 1400)} onError={originalPhoto(images[0])} alt={alt(0)} className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.02]" />
         </button>
         {side.map((src, i) => (
           <button key={src} type="button" onClick={() => setOpen(i + 1)} className={cx("group overflow-hidden bg-white/[0.04]", side.length === 1 && "row-span-2")} aria-label={`Open photo ${i + 2}`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={src} alt={alt(i + 1)} loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" />
+            <img src={photo(src, 800)} onError={originalPhoto(src)} alt={alt(i + 1)} loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" />
           </button>
         ))}
       </div>

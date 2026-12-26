@@ -193,7 +193,7 @@ export default function CartCheckout() {
                 <li key={item.id} className="flex items-center gap-4 py-4 first:pt-0 last:pb-0">
                   <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-white/5">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {item.thumbnail && <img src={item.thumbnail} alt="" className="h-full w-full object-cover" />}
+                    {item.thumbnail && <img src={item.thumbnail} loading="lazy" decoding="async" alt="" className="h-full w-full object-cover" />}
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[15px] font-medium">{item.title}</p>
