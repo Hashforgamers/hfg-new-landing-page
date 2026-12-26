@@ -7,6 +7,7 @@ import { OpenBadge } from "@/components/play/CafeDirectory";
 import JsonLd from "@/components/JsonLd";
 import { withQuery } from "@/lib/verticals";
 import CafeBooking from "@/components/play/CafeBooking";
+import CafeSocials from "@/components/play/CafeSocials";
 import CafePasses from "@/components/play/CafePasses";
 import TournamentCard from "@/components/play/TournamentCard";
 import { CafeCard } from "@/components/play/CafeDirectory";
@@ -119,6 +120,8 @@ export default async function CafePage({ params, searchParams }) {
     ...(cafe.addressLine ? [{ q: `Where is ${cafe.name}?`, a: `${cafe.name} is at ${cafe.addressLine}${cafe.pincode ? `, ${cafe.pincode}` : ""}.` }] : []),
   ];
 
+  // The cafe's own profiles; a WhatsApp chat or a map link is not one.
+  const sameAs = Object.entries(cafe.social || {}).filter(([id]) => id !== "whatsapp" && id !== "google").map(([, url]) => url);
   const business = {
     "@context": "https://schema.org",
     "@type": "EntertainmentBusiness",
@@ -126,7 +129,8 @@ export default async function CafePage({ params, searchParams }) {
     name: cafe.name,
     url: `${SITE_URL}${canonical}`,
     image: cafe.images?.length ? cafe.images : [`${SITE_URL}${SITE_LOGO}`],
-    description: `${cafe.name} is a gaming cafe${cafe.area ? ` in ${cafe.area}` : ""}. Book slots online on Hash.`,
+    description: cafe.about || `${cafe.name} is a gaming cafe${cafe.area ? ` in ${cafe.area}` : ""}. Book slots online on Hash.`,
+    ...(sameAs.length ? { sameAs } : {}),
     address: {
       "@type": "PostalAddress",
       streetAddress: cafe.addressLine || undefined,
@@ -228,6 +232,8 @@ export default async function CafePage({ params, searchParams }) {
                 ))}
               </dl>
             </section>
+
+            <CafeSocials name={cafe.name} about={cafe.about} links={cafe.social} />
 
             {tournaments.length > 0 && (
               <section aria-labelledby="tournaments-title">

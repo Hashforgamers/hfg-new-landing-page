@@ -238,6 +238,8 @@ export function createMockBackends() {
             accepted_payment_methods: { pay_in_cafe: true, hash_global_pass: true, cafe_specific_pass: true },
             games: ["FC 26", "Valorant"],
             closed_today: false,
+            about: "RTX 4070 PCs, PS5s and a couch corner for FC nights.\nParking in the lane behind us.",
+            social_links: { instagram: "https://www.instagram.com/neonarena", whatsapp: "https://wa.me/919820012345", youtube: "https://www.youtube.com/@neonarena", google: "https://maps.app.goo.gl/AbC123", x: "javascript:alert(1)", tiktok: "https://tiktok.com/@neon" },
           },
           ...(process.env.MOCK_RICH ? RICH_CAFES : []),
         ],
