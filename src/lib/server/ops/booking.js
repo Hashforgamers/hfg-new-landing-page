@@ -334,7 +334,7 @@ function squadLimit(c, rules) {
 
 /** One cafe plus its bookable consoles and per-slot prices, or null. */
 export async function loadCafeDetail(vendorId, requestId) {
-  const [cafes, games, squadRules] = await Promise.all([
+  const [cafes, games, squadRules, appOffer] = await Promise.all([
     loadCafes(requestId),
     cached(`games:${vendorId}`, 60_000, async () => {
       const { data } = await upstream("booking", `/api/games/vendor/${vendorId}`, { requestId });
@@ -345,9 +345,16 @@ export async function loadCafeDetail(vendorId, requestId) {
       const { data } = await upstream("booking", `/api/vendor/${vendorId}/squad-pricing-policy`, { requestId, timeoutMs: 6000 });
       return data?.platform_rules || {};
     }).catch(() => ({})),
+    // Money off in the Hash app only: announced here, never applied to website prices.
+    cached(`app-offer:${vendorId}`, 60_000, async () => {
+      const { data } = await upstream("booking", `/api/vendor/${vendorId}/app-offers/live`, { requestId, timeoutMs: 6000 });
+      return data?.offer ? { percentOff: Number(data.offer.percent_off), endsAt: data.offer.ends_at } : null;
+    }).catch(() => null),
   ]);
   const cafe = cafes.find((c) => c.id === vendorId);
   if (!cafe) return null;
+  // The cached copy can outlive the offer.
+  const offerLive = appOffer && new Date(`${appOffer.endsAt}+05:30`) > new Date();
   const consoles = (games.console_types || [])
     .filter((c) => c.bookable && c.available_game_id)
     .map((c) => {
@@ -370,7 +377,7 @@ export async function loadCafeDetail(vendorId, requestId) {
       consoles.push({ gameId: g.id, name: g.game_name, family: "other", units: g.total_slots, pricePerSlot: Number(g.single_slot_price || 0), maxPlayers: 1, stationEach: false });
     }
   }
-  return { cafe, consoles, openToday: games.shop_open !== false };
+  return { cafe, consoles, openToday: games.shop_open !== false, appOffer: offerLive ? appOffer : null };
 }
 
 export const bookingOps = {
