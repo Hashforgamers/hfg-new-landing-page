@@ -7,6 +7,7 @@ import { secureCall } from "@/lib/secure/client";
 import { track } from "@/lib/analytics-client";
 import { addPaymentInfo, addToCart, beginCheckout, cafeItem, purchase, viewItem } from "@/lib/commerce";
 import { openRazorpay } from "@/lib/razorpay-client";
+import { SITE_DOWNLOAD_URL } from "@/lib/site";
 import { cafePath } from "@/lib/verticals";
 import { FoodMenu, Stepper, foodItems, useMenu } from "./FoodMenu";
 import InviteFriends from "./InviteFriends";
@@ -57,6 +58,13 @@ function dateLabel(iso, index) {
   if (index === 1) return "Tomorrow";
   const d = new Date(`${iso}T12:00:00+05:30`);
   return d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+}
+
+/** "31 Dec, 12 noon" from the cafe's India-time "2026-12-31T12:00". */
+function offerEnd(endsAt) {
+  const [day, time] = endsAt.split("T");
+  const date = new Date(`${day}T12:00:00+05:30`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+  return `${date}, ${time.startsWith("12:00") ? "12 noon" : formatTime(time)}`;
 }
 
 /** Hide slots that already started today (IST). */
@@ -409,7 +417,7 @@ export default function CafeBooking({ vendorId, initial = null, cafeUrl = "/book
     );
   }
 
-  const { cafe, consoles } = detail;
+  const { cafe, consoles, appOffer } = detail;
   const pickedSlots = (slots || []).filter((s) => picked.includes(s.id));
   const walletShort = method === "wallet" && quote && wallet !== null && wallet < quote.total;
   // The wallet keeps whole rupees only.
@@ -423,6 +431,28 @@ export default function CafeBooking({ vendorId, initial = null, cafeUrl = "/book
         <Title as="h2" className="text-xl md:text-xl">Book a slot</Title>
         <SecureBadge />
       </div>
+
+      {appOffer && (
+        <div className="px-6 pt-5">
+          <Notice
+            tone="success"
+            action={
+              <a
+                href={SITE_DOWNLOAD_URL}
+                data-track="app_download_click"
+                data-track-store="onelink"
+                data-track-placement="cafe_app_offer"
+                className={buttonClass({ size: "sm" })}
+              >
+                Get the app
+              </a>
+            }
+          >
+            <span className="block text-[15px] font-semibold text-white">{appOffer.percentOff}% off in the Hash app</span>
+            <span className="mt-0.5 block">Valid till {offerEnd(appOffer.endsAt)}, for slots that end by then. Website prices don&apos;t include it.</span>
+          </Notice>
+        </div>
+      )}
 
       <section className="border-b border-white/[0.06] px-6 pb-6 pt-5" aria-label="Console">
         <Label>Console</Label>
