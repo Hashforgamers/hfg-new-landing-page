@@ -7,7 +7,6 @@ import { secureCall } from "@/lib/secure/client";
 import { track } from "@/lib/analytics-client";
 import { addPaymentInfo, addToCart, beginCheckout, cafeItem, purchase, viewItem } from "@/lib/commerce";
 import { openRazorpay } from "@/lib/razorpay-client";
-import { SITE_DOWNLOAD_URL } from "@/lib/site";
 import { cafePath } from "@/lib/verticals";
 import { FoodMenu, Stepper, foodItems, useMenu } from "./FoodMenu";
 import InviteFriends from "./InviteFriends";
@@ -434,22 +433,9 @@ export default function CafeBooking({ vendorId, initial = null, cafeUrl = "/book
 
       {appOffer && (
         <div className="px-6 pt-5">
-          <Notice
-            tone="success"
-            action={
-              <a
-                href={SITE_DOWNLOAD_URL}
-                data-track="app_download_click"
-                data-track-store="onelink"
-                data-track-placement="cafe_app_offer"
-                className={buttonClass({ size: "sm" })}
-              >
-                Get the app
-              </a>
-            }
-          >
-            <span className="block text-[15px] font-semibold text-white">{appOffer.percentOff}% off in the Hash app</span>
-            <span className="mt-0.5 block">Valid till {offerEnd(appOffer.endsAt)}, for slots that end by then. Website prices don&apos;t include it.</span>
+          <Notice tone="success">
+            <span className="block text-[15px] font-semibold text-white">{appOffer.percentOff}% off when you book here or in the Hash app</span>
+            <span className="mt-0.5 block">Valid till {offerEnd(appOffer.endsAt)}, for slots that end by then.</span>
           </Notice>
         </div>
       )}
@@ -463,6 +449,7 @@ export default function CafeBooking({ vendorId, initial = null, cafeUrl = "/book
             {consoles.map((c) => {
               const active = consoleSel?.gameId === c.gameId;
               const Icon = consoleIcon(c);
+              const deal = appOffer?.prices[c.gameId];
               return (
                 <button
                   key={c.gameId}
@@ -481,7 +468,14 @@ export default function CafeBooking({ vendorId, initial = null, cafeUrl = "/book
                 >
                   <span className="flex items-center justify-between gap-2">
                     <Icon className={cx("h-5 w-5", active ? "text-white" : "text-white/55")} aria-hidden />
-                    {c.pricePerSlot > 0 && <span className="text-sm font-semibold text-white">{inr(c.pricePerSlot)}</span>}
+                    {deal ? (
+                      <span className="text-sm font-semibold text-emerald-300">
+                        <s className="mr-1.5 font-normal text-white/45"><span className="sr-only">Usual price </span>{inr(deal.regular)}</s>
+                        <span className="sr-only">Offer price </span>{inr(deal.offer)}
+                      </span>
+                    ) : (
+                      c.pricePerSlot > 0 && <span className="text-sm font-semibold text-white">{inr(c.pricePerSlot)}</span>
+                    )}
                   </span>
                   <span className="min-w-0">
                     <span className="block truncate text-[14px] font-medium text-white">{c.name}</span>
@@ -551,7 +545,7 @@ export default function CafeBooking({ vendorId, initial = null, cafeUrl = "/book
             {slotError && <Notice>{slotError}</Notice>}
             {!slots && !slotError && <Spinner label="Checking availability" />}
             {slots && !visibleSlots.length && <p className="text-sm text-white/55">No slots left on this day. Try another date.</p>}
-            {slots && visibleSlots.length > 0 && <SlotScroller slots={visibleSlots} need={need} picked={picked} onToggle={toggleSlot} />}
+            {slots && visibleSlots.length > 0 && <SlotScroller slots={visibleSlots} regularPrice={appOffer?.prices[consoleSel.gameId]?.regular} need={need} picked={picked} onToggle={toggleSlot} />}
             {picked.length >= MAX_SLOTS && <p className="mt-3 text-xs text-white/50">You can book up to {MAX_SLOTS} slots at once.</p>}
           </div>
         </section>
@@ -647,7 +641,7 @@ export default function CafeBooking({ vendorId, initial = null, cafeUrl = "/book
  * Day-part tabs over a sideways scroller of slots, in time order from now.
  * Two rows on wide cards keep many slots compact without a long grid.
  */
-function SlotScroller({ slots, need, picked, onToggle }) {
+function SlotScroller({ slots, regularPrice, need, picked, onToggle }) {
   const parts = DAY_PARTS.map((p) => ({ ...p, list: slots.filter((x) => dayPart(x.start) === p.id) })).filter((p) => p.list.length);
   const firstOpen = parts.find((p) => p.list.some((x) => x.available)) || parts[0];
   const [partId, setPartId] = useState(firstOpen?.id);
@@ -722,20 +716,24 @@ function SlotScroller({ slots, need, picked, onToggle }) {
           )}
           aria-label={`${part.label} slots`}
         >
-          {part.list.map((x) => (
+          {part.list.map((x) => {
+            const deal = x.available && x.price < regularPrice;
+            return (
             <Chip
               key={x.id}
               active={picked.includes(x.id)}
               disabled={!x.available}
               onClick={() => onToggle(x)}
-              aria-label={`${formatTime(x.start)}${x.available ? "" : ", full"}`}
+              aria-label={`${formatTime(x.start)}${x.available ? "" : ", full"}${deal ? `, offer price ${inr(x.price)}` : ""}`}
               className="flex min-h-[52px] w-full snap-start flex-col items-center justify-center whitespace-nowrap rounded-2xl px-1 text-[13px] leading-tight"
             >
               {formatTime(x.start)}
+              {deal && <span className={cx("mt-0.5 text-[11px] font-semibold", picked.includes(x.id) ? "text-emerald-700" : "text-emerald-300")}>{inr(x.price)}</span>}
               {x.available && x.left <= 2 && !picked.includes(x.id) && <span className="mt-0.5 text-[10px] font-normal text-amber-300">{x.left} left</span>}
               {!x.available && <span className="mt-0.5 text-[10px] font-normal">Full</span>}
             </Chip>
-          ))}
+            );
+          })}
         </div>
         {edges.left && (
           <button type="button" aria-label="Earlier slots" onClick={() => nudge(-1)} className="absolute -left-2 top-1/2 hidden h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-black/80 text-white backdrop-blur sm:flex">

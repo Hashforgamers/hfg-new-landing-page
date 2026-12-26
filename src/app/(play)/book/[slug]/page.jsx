@@ -75,12 +75,13 @@ export default async function CafePage({ params, searchParams }) {
   const { slug } = await params;
   const data = await getData(slug);
   if (!data) notFound();
-  const { cafe, consoles } = data;
+  const { cafe, consoles, appOffer } = data;
   const canonical = cafePath(cafe);
   if (`${BOOK.root}/${slug}` !== canonical) permanentRedirect(withQuery(canonical, await searchParams));
 
   const locality = cafeLocality(cafe);
   const range = priceRange(consoles);
+  const slotsFrom = Math.min(range?.min ?? Infinity, ...Object.values(appOffer?.prices || {}).map((d) => d.offer).filter((p) => p > 0));
   // Live and coming up first; the latest finished one only when there is nothing else.
   const cups = await listTournaments({ cafeId: cafe.id, limit: 10 });
   const nextCups = cups.filter((t) => t.phase !== "completed");
@@ -213,7 +214,7 @@ export default async function CafePage({ params, searchParams }) {
             <section aria-label="At a glance">
               <dl className="grid grid-cols-2 overflow-hidden rounded-[24px] border border-white/[0.08] bg-[#0e0e12] sm:grid-cols-4">
                 {[
-                  [Wallet, "Slots from", range ? `${inr(range.min)}` : "See prices"],
+                  [Wallet, "Slots from", Number.isFinite(slotsFrom) ? inr(slotsFrom) : "See prices"],
                   [Gamepad2, "Play on", consoles.length ? `${consoles.length} ${consoles.length === 1 ? "setup" : "setups"} · ${consoles.reduce((n, c) => n + (c.units || 0), 0) || "—"} stations` : "—"],
                   [Clock, "Hours", cafe.opens && cafe.closes ? `${fmtTime(cafe.opens)} – ${fmtTime(cafe.closes)}` : "—"],
                   [CreditCard, "Pay", [cafe.payAtCafe && "At the cafe", "Online", cafe.cafePass || cafe.hashPass ? "Passes" : ""].filter(Boolean).join(" · ")],
