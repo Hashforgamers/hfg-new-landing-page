@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Minus, Plus } from "lucide-react";
 import { secureCall } from "@/lib/secure/client";
 import { Notice, Spinner, cx, inr } from "./ui";
+import { originalPhoto, photo } from "@/lib/photo";
 
 export const MAX_FOOD_ITEMS = 20;
 
@@ -57,7 +58,7 @@ export function FoodMenu({ menu, error, cart, onChange, className = "" }) {
               <li key={item.id} className="flex items-center gap-3 py-2.5">
                 {item.image && (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={item.image} alt="" loading="lazy" className="h-11 w-11 shrink-0 rounded-xl object-cover" />
+                  <img src={photo(item.image, 320)} onError={originalPhoto(item.image)} alt="" loading="lazy" className="h-11 w-11 shrink-0 rounded-xl object-cover" />
                 )}
                 <div className="min-w-0 flex-1">
                   <p className="text-[14px] leading-snug text-white">{item.name}</p>

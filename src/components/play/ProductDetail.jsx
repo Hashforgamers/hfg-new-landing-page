@@ -88,7 +88,7 @@ export function Lightbox({ images, index, setIndex, title, onClose }) {
           {images.map((src, i) => (
             <button key={src} type="button" onClick={() => { setZoom(false); setIndex(i); }} aria-label={`Photo ${i + 1}`} className={cx("h-14 w-14 shrink-0 overflow-hidden rounded-xl border-2", i === index ? "border-white" : "border-transparent opacity-50 hover:opacity-100")}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={src} alt="" className="h-full w-full object-cover" />
+              <img loading="lazy" decoding="async" src={src} alt="" className="h-full w-full object-cover" />
             </button>
           ))}
         </div>
@@ -132,7 +132,7 @@ export function ProductGallery({ images, title, activeImage = "" }) {
               aria-pressed={i === index}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={src} alt="" className="h-full w-full object-cover" />
+              <img loading="lazy" decoding="async" src={src} alt="" className="h-full w-full object-cover" />
             </button>
           ))}
         </div>

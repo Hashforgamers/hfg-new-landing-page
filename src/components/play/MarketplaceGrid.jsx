@@ -311,7 +311,7 @@ export default function MarketplaceGrid({ products }) {
                 >
                   <span className="h-11 w-11 overflow-hidden rounded-xl bg-white/10">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {c.image && <img src={c.image} alt="" className="h-full w-full object-cover" />}
+                    {c.image && <img src={c.image} loading="lazy" decoding="async" alt="" className="h-full w-full object-cover" />}
                   </span>
                   <span>
                     <span className="block text-[14px] font-semibold">{c.name}</span>
