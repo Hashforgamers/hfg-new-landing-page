@@ -345,10 +345,14 @@ export async function loadCafeDetail(vendorId, requestId) {
       const { data } = await upstream("booking", `/api/vendor/${vendorId}/squad-pricing-policy`, { requestId, timeoutMs: 6000 });
       return data?.platform_rules || {};
     }).catch(() => ({})),
-    // Money off in the Hash app only: announced here, never applied to website prices.
+    // Money off when booking in the Hash app or here. Slot prices and quotes already include it.
     cached(`app-offer:${vendorId}`, 60_000, async () => {
       const { data } = await upstream("booking", `/api/vendor/${vendorId}/app-offers/live`, { requestId, timeoutMs: 6000 });
-      return data?.offer ? { percentOff: Number(data.offer.percent_off), endsAt: data.offer.ends_at } : null;
+      const offer = data?.offer;
+      // A backend that sends no prices still charges the website in full: announce nothing.
+      if (!offer?.prices) return null;
+      const prices = Object.fromEntries(offer.prices.map((d) => [d.game_id, { regular: Number(d.price), offer: Number(d.offer_price) }]));
+      return { percentOff: Number(offer.percent_off), endsAt: offer.ends_at, prices };
     }).catch(() => null),
   ]);
   const cafe = cafes.find((c) => c.id === vendorId);
