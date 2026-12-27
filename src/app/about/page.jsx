@@ -17,7 +17,7 @@ export const metadata = buildPageMetadata({
 const BUILD = [
   { title: "The Hash app", body: "Esports tournaments, gaming cafe bookings, squads and HashCoins rewards in one free app for Android and iOS." },
   { title: "Tools for cafes", body: "A kiosk that runs every PC, a dashboard for bookings, consoles and earnings, and self-serve onboarding for new cafes." },
-  { title: "Games", body: "Mumbai Surfer, our free runner game set on Mumbai's Western Line local train route." },
+  { title: "Games", body: "Mumbai Surfer, our free runner game set on Mumbai's Western and Central Line local train routes." },
 ];
 
 const FACTS = [

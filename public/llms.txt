@@ -8,7 +8,7 @@
   - Per game: [BGMI](https://www.hashforgamers.com/tournaments/bgmi), [Free Fire](https://www.hashforgamers.com/tournaments/free-fire), [Valorant](https://www.hashforgamers.com/tournaments/valorant), [EA FC](https://www.hashforgamers.com/tournaments/ea-fc), [Call of Duty Mobile](https://www.hashforgamers.com/tournaments/cod-mobile), [Clash Royale](https://www.hashforgamers.com/tournaments/clash-royale), [Tekken](https://www.hashforgamers.com/tournaments/tekken)
 - [Book gaming cafes](https://www.hashforgamers.com/gaming-cafes): find PC, PlayStation, Xbox, VR and racing setups near you and book a slot in advance.
 - [HashCoins rewards](https://www.hashforgamers.com/rewards): earn coins by playing, booking and referring; spend them on passes, offers and gear.
-- [Mumbai Surfer](https://www.hashforgamers.com/mumbai-surfer): free endless runner on Mumbai's Western Line local train route, playable in the browser and on Android.
+- [Mumbai Surfer](https://www.hashforgamers.com/mumbai-surfer): free endless runner on Mumbai's Western and Central Line local train routes, playable in the browser, on Android and on iPhone.
 
 ## Gaming cafe owners
 - [List your cafe](https://www.hashforgamers.com/list-cafe): bookings, a kiosk on every PC, tournaments and one dashboard.

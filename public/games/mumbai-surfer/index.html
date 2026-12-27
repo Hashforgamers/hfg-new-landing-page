@@ -19,6 +19,36 @@
   <div id="load"><span id="msg">Loading Mumbai Surfer</span><div id="bar"><div id="fill"></div></div></div>
   <script src="Build/WebGL.loader.js"></script>
   <script>
+    // GitHub takes no file over 100 MB, so the game data comes in parts, joined here as Unity downloads it.
+    // New build: split -b 80m -a 1 WebGL.data.unityweb WebGL.data.unityweb. and update these two and productVersion.
+    const DATA_PARTS = ["WebGL.data.unityweb.a", "WebGL.data.unityweb.b"], DATA_SIZE = 154139809;
+    const VERSION = "1.0.25";
+    const netFetch = window.fetch.bind(window);
+    window.fetch = async (url, options = {}) => {
+      if (!String(url.url || url).endsWith("Build/WebGL.data.unityweb")) return netFetch(url, options);
+      const headers = { "Content-Length": DATA_SIZE, "ETag": `"${VERSION}-${DATA_SIZE}"`, "Content-Type": "application/vnd.unity" };
+      if (new Headers(options.headers).get("If-None-Match") === headers.ETag) return new Response(null, { status: 304, headers });
+      if (options.method === "HEAD") return new Response(null, { headers });
+      const get = async (name) => {
+        const part = await netFetch(`Build/${name}?v=${VERSION}-${DATA_SIZE}`);
+        if (!part.ok) throw new Error(`${name}: ${part.status}`);
+        return part.body.getReader();
+      };
+      const names = [...DATA_PARTS];
+      let reader = await get(names.shift());
+      return new Response(new ReadableStream({
+        async pull(out) {
+          let { done, value } = await reader.read();
+          while (done && names.length) { reader = await get(names.shift()); ({ done, value } = await reader.read()); }
+          if (done) out.close(); else out.enqueue(value);
+        },
+      }), { headers });
+    };
+    // Phones allow sound only once a finger lifts, but Unity tries on the first touch-down and shows the refusal
+    // as a crash alert. Harmless: its next try, on the following touch, works. Registered first, so Unity never sees it.
+    window.addEventListener("unhandledrejection", (e) => {
+      if (e.reason && e.reason.name === "NotAllowedError") { e.preventDefault(); e.stopImmediatePropagation(); }
+    });
     const canvas = document.getElementById("game");
     createUnityInstance(canvas, {
       dataUrl: "Build/WebGL.data.unityweb",
@@ -27,7 +57,7 @@
       streamingAssetsUrl: "StreamingAssets",
       companyName: "Hashforgamers",
       productName: "Mumbai Surfer",
-      productVersion: "1.0.8",
+      productVersion: VERSION,
       // Phones: native resolution costs too much frame rate for a runner.
       devicePixelRatio: /iPhone|iPad|Android/i.test(navigator.userAgent) ? 1 : undefined,
       autoSyncPersistentDataPath: true,
