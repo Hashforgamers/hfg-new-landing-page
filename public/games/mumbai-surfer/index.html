@@ -20,27 +20,58 @@
   <script src="Build/WebGL.loader.js"></script>
   <script>
     // GitHub takes no file over 100 MB, so the game data comes in parts, joined here as Unity downloads it.
-    // New build: split -b 80m -a 1 WebGL.data.unityweb WebGL.data.unityweb. and update these two and productVersion.
-    const DATA_PARTS = ["WebGL.data.unityweb.a", "WebGL.data.unityweb.b"], DATA_SIZE = 154139809;
+    // New build: split -b 80m -a 1 WebGL.data.unityweb WebGL.data.unityweb. and update these three.
+    const DATA_PARTS = ["WebGL.data.unityweb.a", "WebGL.data.unityweb.b"], PART_SIZE = 80 << 20, DATA_SIZE = 154139809;
     const VERSION = "1.0.25";
+    const PIECE = 4 << 20, AT_ONCE = 4, QUIET_MS = 6000, TRIES = 6;
+    let offline = false;
     const netFetch = window.fetch.bind(window);
+    // One piece of one part. A download that goes quiet or drops continues from the byte it reached.
+    async function getPiece(name, from, size) {
+      const bytes = new Uint8Array(size);
+      for (let got = 0, tries = 0; got < size;) {
+        const stop = new AbortController();
+        let timer;
+        const alive = () => { clearTimeout(timer); timer = setTimeout(() => stop.abort(), QUIET_MS); };
+        try {
+          alive();
+          const res = await netFetch(`Build/${name}?v=${VERSION}-${DATA_SIZE}`,
+            { cache: "no-store", signal: stop.signal, headers: { Range: `bytes=${from + got}-${from + size - 1}` } });
+          if (res.status !== 206) throw new Error(`${name}: ${res.status}`);
+          for (const reader = res.body.getReader(); ;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            bytes.set(value, got);
+            got += value.length;
+            tries = 0;
+            alive();
+          }
+          if (got < size) throw new Error(`${name}: cut short`);
+        } catch (e) {
+          if (++tries >= TRIES) { offline = true; throw e; }
+          await new Promise((r) => setTimeout(r, 1000 * tries));
+        } finally { clearTimeout(timer); }
+      }
+      return bytes;
+    }
     window.fetch = async (url, options = {}) => {
       if (!String(url.url || url).endsWith("Build/WebGL.data.unityweb")) return netFetch(url, options);
       const headers = { "Content-Length": DATA_SIZE, "ETag": `"${VERSION}-${DATA_SIZE}"`, "Content-Type": "application/vnd.unity" };
       if (new Headers(options.headers).get("If-None-Match") === headers.ETag) return new Response(null, { status: 304, headers });
       if (options.method === "HEAD") return new Response(null, { headers });
-      const get = async (name) => {
-        const part = await netFetch(`Build/${name}?v=${VERSION}-${DATA_SIZE}`);
-        if (!part.ok) throw new Error(`${name}: ${part.status}`);
-        return part.body.getReader();
-      };
-      const names = [...DATA_PARTS];
-      let reader = await get(names.shift());
+      const todo = DATA_PARTS.flatMap((name, i) => {
+        const size = Math.min(PART_SIZE, DATA_SIZE - i * PART_SIZE);
+        return Array.from({ length: Math.ceil(size / PIECE) }, (_, n) => [name, n * PIECE, Math.min(PIECE, size - n * PIECE)]);
+      });
+      const coming = [];
       return new Response(new ReadableStream({
         async pull(out) {
-          let { done, value } = await reader.read();
-          while (done && names.length) { reader = await get(names.shift()); ({ done, value } = await reader.read()); }
-          if (done) out.close(); else out.enqueue(value);
+          while (todo.length && coming.length < AT_ONCE) {
+            const piece = getPiece(...todo.shift());
+            piece.catch(() => {}); // reported when its turn comes
+            coming.push(piece);
+          }
+          if (coming.length) out.enqueue(await coming.shift()); else out.close();
         },
       }), { headers });
     };
@@ -61,9 +92,12 @@
       // Phones: native resolution costs too much frame rate for a runner.
       devicePixelRatio: /iPhone|iPad|Android/i.test(navigator.userAgent) ? 1 : undefined,
       autoSyncPersistentDataPath: true,
-    }, (p) => { document.getElementById("fill").style.width = p * 100 + "%"; })
+    }, (p) => {
+      document.getElementById("fill").style.width = p * 100 + "%";
+      document.getElementById("msg").textContent = p < 0.9 ? `Loading Mumbai Surfer ${Math.round(p * 100)}%` : "Starting the game";
+    })
       .then(() => { document.getElementById("load").remove(); canvas.focus(); })
-      .catch((e) => { document.getElementById("msg").textContent = "Could not start the game on this browser"; console.error(e); });
+      .catch((e) => { document.getElementById("msg").textContent = offline ? "Download stopped. Check your internet and reload" : "Could not start the game on this browser"; console.error(e); });
   </script>
 </body>
 </html>
