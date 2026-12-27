@@ -19,9 +19,10 @@ const AD_SLOTS = {
   right: process.env.NEXT_PUBLIC_ADSENSE_SLOT_RIGHT || "7105146509",
   bottom: process.env.NEXT_PUBLIC_ADSENSE_SLOT_BOTTOM || "7177745808",
 };
-const PLAY_URL ="https://play.google.com/store/apps/details?id=com.hashforgamers.mumbaisurfer";
+const PLAY_URL = "https://play.google.com/store/apps/details?id=com.hashforgamers.mumbaisurfer";
+const APP_STORE_URL = "https://apps.apple.com/in/app/mumbai-surfer-local-train-run/id6823804141";
 const DESCRIPTION =
-  "Play Mumbai Surfer free in your browser or on Android. Run the Western Line local train route from Churchgate to Dahanu, dodge trains and surf the roofs.";
+  "Play Mumbai Surfer free in your browser, on Android or iPhone. Run Mumbai's Western and Central Line local train routes, dodge trains and surf the roofs.";
 
 export const metadata = buildPageMetadata({
   title: "Mumbai Surfer: Local Train Game Online",
@@ -35,6 +36,7 @@ export const metadata = buildPageMetadata({
     "Indian endless runner game",
     "train surfer game India",
     "Western Line game",
+    "Central Line game",
     "offline runner game Android",
     "play Mumbai Surfer online",
     "Mumbai local train game",
@@ -46,7 +48,7 @@ export const metadata = buildPageMetadata({
 });
 
 const FEATURES = [
-  { title: "The real line", body: "11 chapters and all 37 Western Line stations in order, from Churchgate to Dahanu Road." },
+  { title: "Two real lines", body: "The Western Line from Churchgate to Dahanu Road and the Central Line from CSMT to Kasara, with 37 stations each, in order." },
   { title: "Run, jump, surf", body: "Swipe to switch tracks, jump barriers, roll under signboards and run along the roofs of local trains." },
   { title: "Pure Mumbai", body: "Monsoon rain, Diwali lights, Ganpati, chai sellers, station announcements and Marathi boards." },
   { title: "Free and fair", body: "No ads, no in-app purchases, no account. Plays offline." },
@@ -68,8 +70,8 @@ const schema = {
   image: `${SITE_URL}/images/mumbai-surfer/feature.jpg`,
   screenshot: SHOTS.map((s) => `${SITE_URL}/images/mumbai-surfer/${s.src}.jpg`),
   genre: ["Arcade", "Endless runner"],
-  gamePlatform: ["Web browser", "Android"],
-  operatingSystem: "Android, Web",
+  gamePlatform: ["Web browser", "Android", "iOS"],
+  operatingSystem: "Android, iOS, Web",
   applicationCategory: "GameApplication",
   installUrl: PLAY_URL,
   offers: { "@type": "Offer", price: "0", priceCurrency: "INR" },
@@ -79,11 +81,11 @@ const schema = {
 const FAQS = [
   {
     q: "Is Mumbai Surfer free to play?",
-    a: "Yes. You can play Mumbai Surfer free in your browser on this page, or download it free from Google Play on Android.",
+    a: "Yes. You can play Mumbai Surfer free in your browser on this page, or download it free from Google Play on Android or the App Store on iPhone.",
   },
   {
     q: "Is Mumbai Surfer on iPhone?",
-    a: "An iOS version is on the way. Until then you can play it in the browser on this page.",
+    a: "Yes. Download it free from the App Store, or play it in the browser on this page.",
   },
   {
     q: "How do you play Mumbai Surfer?",
@@ -91,7 +93,7 @@ const FAQS = [
   },
   {
     q: "Which route does Mumbai Surfer follow?",
-    a: "The game follows Mumbai's Western Line from Churchgate to Dahanu Road, across 11 chapters and all 37 stations in order, including bridges over the Mithi River, Vasai Creek and the Vaitarna.",
+    a: "The game follows two real lines: the Western Line from Churchgate to Dahanu Road in 11 chapters, and the Central Line from CSMT to Kasara in 10 chapters, with their stations in order. At Dadar you can change from the Western to the Central Line.",
   },
   {
     q: "Does my progress save in the browser?",
@@ -99,11 +101,11 @@ const FAQS = [
   },
   {
     q: "Is Mumbai Surfer like Subway Surfers?",
-    a: "Mumbai Surfer is an original game by Hash For Gamers and is not affiliated with Subway Surfers. If you enjoy endless runners like that, it plays in a similar way, but on Mumbai's real Western Line local train route with Indian stations, trains and festivals.",
+    a: "Mumbai Surfer is an original game by Hash For Gamers and is not affiliated with Subway Surfers. If you enjoy endless runners like that, it plays in a similar way, but on Mumbai's real local train routes with Indian stations, trains and festivals.",
   },
   {
     q: "Can I play the Mumbai local train game online without downloading?",
-    a: "Yes. Tap Play now on this page to play Mumbai Surfer in your browser with no download. For the phone app, get it free on Google Play.",
+    a: "Yes. Tap Play now on this page to play Mumbai Surfer in your browser with no download. For the phone app, get it free on Google Play or the App Store.",
   },
   {
     q: "Who made Mumbai Surfer?",
@@ -122,20 +124,33 @@ export default function MumbaiSurferPage() {
         eyebrow="A Hash game · Play free in your browser"
         heading="Mumbai Surfer · Free local train runner game"
         lines={["Mumbai", "Surfer."]}
-        body="Grab your tiffin crate and run the Western Line. Race Dabba Dada from Churchgate to Dahanu Road, station by station, with the ticket inspector right behind you."
+        body="Run the Western Line from Churchgate to Dahanu Road and the Central Line from CSMT to Kasara, station by station, with the ticket inspector right behind you."
         image="/images/mumbai-surfer/feature.jpg"
         actions={
-          <a
-            href={PLAY_URL}
-            data-track="game_download_click"
-            data-track-store="google_play"
-            data-track-placement="mumbai_surfer_hero"
-            target="_blank"
-            rel="noopener"
-            className="mt-8 inline-block rounded-full bg-white px-8 py-3 font-display text-lg uppercase tracking-wide text-black transition hover:bg-[#ff3d8b] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
-          >
-            Get it on Google Play
-          </a>
+          <div className="mt-8 flex flex-wrap gap-4">
+            <a
+              href={PLAY_URL}
+              data-track="game_download_click"
+              data-track-store="google_play"
+              data-track-placement="mumbai_surfer_hero"
+              target="_blank"
+              rel="noopener"
+              className="inline-block rounded-full bg-white px-8 py-3 font-display text-lg uppercase tracking-wide text-black transition hover:bg-[#ff3d8b] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+            >
+              Get it on Google Play
+            </a>
+            <a
+              href={APP_STORE_URL}
+              data-track="game_download_click"
+              data-track-store="app_store"
+              data-track-placement="mumbai_surfer_hero"
+              target="_blank"
+              rel="noopener"
+              className="inline-block rounded-full bg-white px-8 py-3 font-display text-lg uppercase tracking-wide text-black transition hover:bg-[#ff3d8b] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+            >
+              Download on the App Store
+            </a>
+          </div>
         }
       />
       {ADSENSE_CLIENT && (
