@@ -635,6 +635,13 @@ try {
     assert.equal(products[0].price, 2499, "a code never changes the listed price");
   });
 
+  await test("the marketplace shows direct discounts only; codes stay on product pages and in the cart", async () => {
+    const html = (await (await realFetch(`${BASE}/marketplace`)).text()).replace(/<!-- -->/g, "");
+    assert.doesNotMatch(html, /with NEWYEAR|Copy code|Live offers/);
+    const product = await (await realFetch(`${BASE}/marketplace/pro-headset-prod_1`)).text();
+    assert.match(product, /Copy code NEWYEAR/);
+  });
+
   await test("offer codes: unknown and ineligible codes are refused", async () => {
     await assert.rejects(() => secureCall("store.cart.promo.apply", { code: "NOPE" }), (e) => e.code === "promo_invalid" && /NOPE isn't a valid code/.test(e.message));
     await assert.rejects(() => secureCall("store.cart.promo.apply", { code: "OLDSALE" }), (e) => e.code === "promo_not_applicable");
