@@ -679,6 +679,17 @@ try {
     );
   });
 
+  await test("a new offer replaces a stopped one on the product page within 30 seconds", async () => {
+    const page = async () => (await realFetch(`${BASE}/marketplace/mouse-prod_2`)).text();
+    assert.match(await page(), /Copy code NEWYEAR/);
+    mock.state.mouseOffers = [{ ...mock.state.mouseOffers[0], code: "HASH2027", value: 8, price_after_discount: 919.08 }];
+    await new Promise((r) => setTimeout(r, 30_500));
+    const html = await page();
+    assert.match(html, /Copy code HASH2027/);
+    assert.match(html, /919\.08/);
+    assert.doesNotMatch(html, /Copy code NEWYEAR/);
+  });
+
   let orderId;
   await test("complete returns the order and clears the cart", async () => {
     const r = await secureCall("store.checkout.complete");
