@@ -5,7 +5,9 @@ import Link from "@/components/SiteLink";
 import { Check, Search, ShoppingBag, SlidersHorizontal, Star, X } from "lucide-react";
 import { track } from "@/lib/analytics-client";
 import { productItem, viewItemList } from "@/lib/commerce";
+import { bestCode, offerLabel, storeOffers } from "@/lib/offers";
 import { productPath } from "@/lib/verticals";
+import { OfferBanner } from "./Offers";
 import { Button, Empty, cx, inr } from "./ui";
 
 const SWATCH = {
@@ -28,6 +30,7 @@ function MiniStars({ value }) {
 export function ProductCard({ product, priority = false }) {
   const pct = off(product);
   const soldOut = product.available <= 0;
+  const code = soldOut ? null : bestCode(product.offers);
   return (
     <Link
       href={productPath(product)}
@@ -68,6 +71,11 @@ export function ProductCard({ product, priority = false }) {
             <span className="text-[18px] font-semibold text-white">{inr(product.price)}</span>
             {pct > 0 && <span className="text-[13px] text-white/40 line-through">{inr(product.mrp)}</span>}
           </p>
+          {code && (
+            <p className="mt-1 text-[13px] font-medium text-[#ff9a3d]">
+              {code.priceAfter > 0 ? inr(code.priceAfter) : offerLabel(code)} with {code.code}
+            </p>
+          )}
           <div className="mt-2 flex items-center justify-between gap-2">
             <span className={cx("truncate text-[12px]", soldOut ? "text-white/40" : product.available <= 5 ? "text-[#ff9a3d]" : "text-white/45")}>
               {soldOut ? "Currently unavailable" : product.available <= 5 ? `Only ${product.available} left` : `by ${product.vendorName}`}
@@ -252,10 +260,13 @@ export default function MarketplaceGrid({ products }) {
     </div>
   );
 
+  const offers = useMemo(() => storeOffers(products), [products]);
   const deals = products.filter((p) => off(p) > 0 && p.available > 0).sort((a, b) => off(b) - off(a)).slice(0, 8);
 
   return (
     <div>
+      <OfferBanner offers={offers} />
+
       {/* Search + sort bar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <label className="relative block flex-1">

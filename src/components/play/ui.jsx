@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2 } from "lucide-react";
+import { ChevronDown, Loader2 } from "lucide-react";
 
 /*
  * Design pieces for the Book and Store verticals. They follow the main
@@ -100,9 +100,12 @@ export function Input({ className = "", ...rest }) {
 
 export function Select({ className = "", children, ...rest }) {
   return (
-    <select className={cx(CONTROL, "appearance-none bg-[#141418]", className)} {...rest}>
-      {children}
-    </select>
+    <span className="relative block">
+      <select className={cx(CONTROL, "appearance-none bg-[#141418] pr-11", className)} {...rest}>
+        {children}
+      </select>
+      <ChevronDown className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-white/50" aria-hidden />
+    </span>
   );
 }
 

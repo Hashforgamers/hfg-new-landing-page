@@ -73,6 +73,11 @@ const MOCK_PASSES = [
   { id: 42, name: "Hash Weekender", price: 699, days_valid: 7, description: "Play at any Hash cafe for a week.", pass_type: "global", vendor_id: null, vendor_name: null, vendor_images: [], pass_mode: "date_based", total_hours: null },
 ];
 
+// Offers on the headset (prod_1): a typed code, and one that already ended.
+const offerRow = (code, value, price, extra = {}) => ({ code, automatic: false, requires_code: true, discount_type: "percentage", value, price_after_discount: Math.round(price * (100 - value)) / 100, starts_at: null, ends_at: null, ...extra });
+const noDiscount = (price) => ({ original_amount: price, discount_amount: 0, calculated_amount: price });
+const NEWYEAR = { ends_at: "2099-01-01T06:30:00.000Z" };
+
 export function createMockBackends() {
   const calls = [];
   const state = {
@@ -416,8 +421,8 @@ export function createMockBackends() {
     if (path === "/store/hash/products") {
       return send(200, {
         products: [
-          { product_id: "prod_1", vendor_id: "hv_a", vendor_name: "Gear Co", title: "Pro Headset", kind: "product", variant_id: "variant_1", price_inr: 2499, available: 5, thumbnail: "https://res.cloudinary.com/x/h.jpg", ...(process.env.MOCK_RICH ? RICH_HEADSET : {}) },
-          { product_id: "prod_2", vendor_id: "hv_b", vendor_name: "Other Co", title: "Mouse", kind: "product", variant_id: "variant_2", price_inr: 999, available: 2, thumbnail: "" },
+          { product_id: "prod_1", vendor_id: "hv_a", vendor_name: "Gear Co", title: "Pro Headset", kind: "product", variant_id: "variant_1", price_inr: 2499, available: 5, thumbnail: "https://res.cloudinary.com/x/h.jpg", pricing: noDiscount(2499), offers: [offerRow("NEWYEAR", 5, 2499, NEWYEAR), offerRow("OLDSALE", 50, 2499, { ends_at: "2020-01-01T00:00:00.000Z" })], ...(process.env.MOCK_RICH ? RICH_HEADSET : {}) },
+          { product_id: "prod_2", vendor_id: "hv_b", vendor_name: "Other Co", title: "Mouse", kind: "product", variant_id: "variant_2", price_inr: 999, available: 2, thumbnail: "", pricing: noDiscount(999), offers: [offerRow("NEWYEAR", 5, 999, NEWYEAR)] },
           ...(process.env.MOCK_RICH ? RICH_PRODUCTS : []),
         ],
         count: process.env.MOCK_RICH ? 2 + RICH_PRODUCTS.length : 2,
@@ -466,16 +471,32 @@ export function createMockBackends() {
     };
     const cartJson = (c) => {
       const subtotal = c.items.reduce((s, i) => s + i.unit_price * i.quantity, 0);
-      return { cart: { id: c.id, email: c.email, currency_code: "inr", items: c.items, item_subtotal: subtotal, shipping_total: c.shipping, tax_total: 0, total: subtotal + c.shipping, shipping_address: c.address, shipping_methods: c.shipping_methods, completed_at: c.completed_at } };
+      const discount = (c.codes || []).includes("NEWYEAR") ? Math.round(subtotal * 5) / 100 : 0;
+      const items = c.items.map((i) => ({ ...i, adjustments: discount ? [{ code: "NEWYEAR", amount: (i.unit_price * i.quantity * 5) / 100 }] : [] }));
+      const promotions = discount ? [{ code: "NEWYEAR", is_automatic: false }] : [];
+      return { cart: { id: c.id, email: c.email, currency_code: "inr", items, promotions, item_subtotal: subtotal, discount_total: discount, shipping_total: c.shipping, tax_total: 0, total: subtotal - discount + c.shipping, shipping_address: c.address, shipping_methods: c.shipping_methods, completed_at: c.completed_at } };
     };
     const prices = new Proxy({ variant_1: { price: 2499, vendor: "hv_a", title: "Pro Headset" }, variant_2: { price: 999, vendor: "hv_b", title: "Mouse" } }, {
       // Rich-mode colour SKUs of the headset share its seller and price.
       get: (t, k) => t[k] || (String(k).startsWith("variant_1") ? t.variant_1 : String(k).startsWith("variant_r") ? { price: 1999, vendor: `hv_r${String(k).slice(9)}`, title: "Gear" } : undefined),
     });
+    const productOf = (variant) => (variant === "variant_2" ? "prod_2" : "prod_1");
+    // Like Medusa 2.10: codes change the cart total but not an existing payment
+    // collection; saving the cart brings the collection back in line.
+    if ((match = m(/^\/store\/carts\/(cart_\w+)\/promotions$/))) {
+      const c = cartFor(match[1]);
+      if (!c) return send(404, { message: "Cart not found" });
+      const known = ["NEWYEAR", "OLDSALE"];
+      const bad = body.promo_codes.find((x) => !known.includes(x));
+      if (req.method === "POST" && bad) return send(400, { type: "invalid_data", message: `The promotion code ${bad} is invalid` });
+      if (req.method === "DELETE") c.codes = (c.codes || []).filter((x) => !body.promo_codes.includes(x));
+      else c.codes = [...new Set([...(c.codes || []), ...body.promo_codes.filter((x) => x === "NEWYEAR")])];
+      return send(200, cartJson(c));
+    }
     if (req.method === "POST" && path === "/store/carts") {
       const id = `cart_${crypto.randomBytes(4).toString("hex")}`;
       const c = { id, owner: actor(), email: body.email, items: [], shipping: 0, address: null, shipping_methods: [] };
-      for (const it of body.items) c.items.push({ id: `cali_${crypto.randomBytes(3).toString("hex")}`, variant_id: it.variant_id, quantity: it.quantity, unit_price: prices[it.variant_id].price, product_title: prices[it.variant_id].title });
+      for (const it of body.items) c.items.push({ id: `cali_${crypto.randomBytes(3).toString("hex")}`, variant_id: it.variant_id, quantity: it.quantity, unit_price: prices[it.variant_id].price, product_title: prices[it.variant_id].title, product_id: productOf(it.variant_id) });
       state.carts.set(id, c);
       return send(200, cartJson(c));
     }
@@ -483,8 +504,9 @@ export function createMockBackends() {
       const c = cartFor(match[1]);
       if (!c) return send(404, { message: "Cart not found" });
       if (req.method === "POST") {
-        c.email = body.email;
-        c.address = body.shipping_address;
+        if ("email" in body) c.email = body.email;
+        if ("shipping_address" in body) c.address = body.shipping_address;
+        if (c.collection !== undefined) c.collection = cartJson(c).cart.total;
       }
       return send(200, cartJson(c));
     }
@@ -493,7 +515,7 @@ export function createMockBackends() {
       if (!c) return send(404, { message: "Cart not found" });
       const vendor = prices[body.variant_id].vendor;
       if (c.items.some((i) => prices[i.variant_id].vendor !== vendor)) return send(400, { message: "Cart items must come from one vendor" });
-      c.items.push({ id: `cali_${crypto.randomBytes(3).toString("hex")}`, variant_id: body.variant_id, quantity: body.quantity, unit_price: prices[body.variant_id].price, product_title: prices[body.variant_id].title });
+      c.items.push({ id: `cali_${crypto.randomBytes(3).toString("hex")}`, variant_id: body.variant_id, quantity: body.quantity, unit_price: prices[body.variant_id].price, product_title: prices[body.variant_id].title, product_id: productOf(body.variant_id) });
       return send(200, cartJson(c));
     }
     if ((match = m(/^\/store\/carts\/(cart_\w+)\/line-items\/(cali_\w+)$/))) {
@@ -514,11 +536,14 @@ export function createMockBackends() {
       return send(200, cartJson(c));
     }
     if (path === "/store/payment-providers") return send(200, { payment_providers: [{ id: "pp_razorpay_razorpay" }, { id: "pp_system_default" }] });
-    if (path === "/store/payment-collections") return send(200, { payment_collection: { id: "pay_col_1", cart_id: body.cart_id } });
+    if (path === "/store/payment-collections") {
+      const c = cartFor(body.cart_id);
+      c.collection ??= cartJson(c).cart.total;
+      return send(200, { payment_collection: { id: "pay_col_1", cart_id: body.cart_id, amount: c.collection } });
+    }
     if (path === "/store/payment-collections/pay_col_1/payment-sessions") {
       const c = [...state.carts.values()].find((x) => x.owner === actor() && !x.completed_at);
-      const total = c.items.reduce((s, i) => s + i.unit_price * i.quantity, 0) + c.shipping;
-      return send(200, { payment_collection: { id: "pay_col_1", payment_sessions: [{ provider_id: "pp_razorpay_razorpay", data: { id: "order_medusa1", amount: total * 100, currency: "INR", key_id: "rzp_test_key" } }] } });
+      return send(200, { payment_collection: { id: "pay_col_1", payment_sessions: [{ provider_id: "pp_razorpay_razorpay", data: { id: "order_medusa1", amount: Math.round(c.collection * 100), currency: "INR", key_id: "rzp_test_key" } }] } });
     }
     if ((match = m(/^\/store\/carts\/(cart_\w+)\/complete$/))) {
       const c = cartFor(match[1]);
@@ -588,6 +613,7 @@ const RICH_HEADSET = {
     images: [1, 2, 3].map((n) => img(`fx-headset-${c.toLowerCase()}-${n}`)).concat(img("fx-headset-box")),
     prices: [{ currency_code: "inr", amount: 2999 }],
     pricing: { calculated_amount: 2499, original_amount: 2999, discount_amount: 500 },
+    offers: [offerRow("NEWYEAR", 5, 2999, NEWYEAR)],
     available: i === 2 ? 0 : i === 1 ? 3 : 5,
   })),
   rating_summary: { average: 4.4, count: 128 },
@@ -621,6 +647,8 @@ const RICH_PRODUCTS = [
   kind,
   variant_id: `variant_r${i}`,
   price_inr: price,
+  pricing: noDiscount(price),
+  offers: [offerRow("NEWYEAR", 5, price, NEWYEAR)],
   available: i === 2 ? 0 : 8,
   thumbnail: img(`prod${i}`),
   rating_summary: i % 2 ? { average: 4.6, count: 23 } : { average: 4.1, count: 9 + i },
