@@ -20,12 +20,6 @@ export function liveOffers(offers, pricing, now = Date.now()) {
     }));
 }
 
-/** The code offer worth most to a buyer of this product, or null. */
-export function bestCode(offers) {
-  const codes = (offers || []).filter((o) => !o.automatic);
-  return codes.sort((a, b) => (a.priceAfter || Infinity) - (b.priceAfter || Infinity) || b.value - a.value)[0] || null;
-}
-
 /** One entry per live offer across the catalogue, codes first, with how much of the store it covers. */
 export function storeOffers(products) {
   const byCode = new Map();
