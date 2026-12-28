@@ -27,27 +27,6 @@ function CopyCode({ code }) {
   );
 }
 
-/** Live offers above the marketplace grid. */
-export function OfferBanner({ offers }) {
-  if (!offers.length) return null;
-  return (
-    <ul className="mb-5 grid gap-3" aria-label="Live offers">
-      {offers.slice(0, 3).map((o) => (
-        <li key={o.code} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-[#ff9a3d]/30 bg-[#ff9a3d]/[0.08] px-4 py-3 sm:px-5">
-          <Tag className="h-[18px] w-[18px] shrink-0 text-[#ff9a3d]" aria-hidden />
-          <p className="min-w-0 flex-1 text-[15px] text-white/75">
-            <span className="font-semibold text-white">
-              {offerLabel(o)} {o.everything ? "everything" : `${o.count} ${o.count === 1 ? "item" : "items"}`}.
-            </span>{" "}
-            {o.automatic ? "Already in the price." : "Use the code in your cart."} {offerEnds(o) && `${offerEnds(o)}.`}
-          </p>
-          {!o.automatic && <CopyCode code={o.code} />}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 /** Code offers under the price on a product page. */
 export function ProductOffers({ offers }) {
   const codes = (offers || []).filter((o) => !o.automatic);

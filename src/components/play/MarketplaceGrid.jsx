@@ -5,9 +5,7 @@ import Link from "@/components/SiteLink";
 import { Check, Search, ShoppingBag, SlidersHorizontal, Star, X } from "lucide-react";
 import { track } from "@/lib/analytics-client";
 import { productItem, viewItemList } from "@/lib/commerce";
-import { storeOffers } from "@/lib/offers";
 import { productPath } from "@/lib/verticals";
-import { OfferBanner } from "./Offers";
 import { Button, Empty, cx, inr } from "./ui";
 
 const SWATCH = {
@@ -254,13 +252,10 @@ export default function MarketplaceGrid({ products }) {
     </div>
   );
 
-  const offers = useMemo(() => storeOffers(products), [products]);
   const deals = products.filter((p) => off(p) > 0 && p.available > 0).sort((a, b) => off(b) - off(a)).slice(0, 8);
 
   return (
     <div>
-      <OfferBanner offers={offers} />
-
       {/* Search + sort bar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <label className="relative block flex-1">

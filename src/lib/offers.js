@@ -20,21 +20,6 @@ export function liveOffers(offers, pricing, now = Date.now()) {
     }));
 }
 
-/** One entry per live offer across the catalogue, codes first, with how much of the store it covers. */
-export function storeOffers(products) {
-  const byCode = new Map();
-  for (const p of products) {
-    for (const o of p.offers || []) {
-      const entry = byCode.get(o.code) || { ...o, priceAfter: 0, count: 0 };
-      entry.count += 1;
-      byCode.set(o.code, entry);
-    }
-  }
-  return [...byCode.values()]
-    .map((o) => ({ ...o, everything: o.count === products.length }))
-    .sort((a, b) => Number(a.automatic) - Number(b.automatic) || b.count - a.count);
-}
-
 export const offerLabel = (o) => (o.type === "fixed" ? `₹${o.value.toLocaleString("en-IN")} off` : `${o.value}% off`);
 
 export function offerEnds(o) {
