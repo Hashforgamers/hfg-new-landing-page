@@ -627,6 +627,51 @@ try {
     assert.equal(r.checkout.orderId, "order_medusa1");
   });
 
+  await test("live offers: only running codes for the products asked about", async () => {
+    const { offers } = await secureCall("store.offers", { productIds: ["prod_1"] });
+    assert.deepEqual(offers, [{ code: "NEWYEAR", type: "percentage", value: 5, endsAt: "2099-01-01T06:30:00.000Z" }]);
+    const { products } = await secureCall("store.products", {});
+    assert.equal(products[0].offers[0].priceAfter, 2374.05);
+    assert.equal(products[0].price, 2499, "a code never changes the listed price");
+  });
+
+  await test("offer codes: unknown and ineligible codes are refused", async () => {
+    await assert.rejects(() => secureCall("store.cart.promo.apply", { code: "NOPE" }), (e) => e.code === "promo_invalid" && /NOPE isn't a valid code/.test(e.message));
+    await assert.rejects(() => secureCall("store.cart.promo.apply", { code: "OLDSALE" }), (e) => e.code === "promo_not_applicable");
+  });
+
+  await test("a code added after payment was opened lowers the Razorpay amount", async () => {
+    const { cart } = await secureCall("store.cart.promo.apply", { code: " newyear " });
+    assert.deepEqual(cart.promotions, [{ code: "NEWYEAR", automatic: false }]);
+    assert.equal(cart.discount, 124.95);
+    assert.equal(cart.total, 2454.05);
+    await assert.rejects(() => secureCall("store.checkout.pay", { expectedTotal: 2579 }), (e) => e.code === "total_changed");
+    const r = await secureCall("store.checkout.pay", { expectedTotal: cart.total });
+    assert.equal(r.checkout.amount, 245405);
+  });
+
+  await test("removing the code restores the full price", async () => {
+    const { cart } = await secureCall("store.cart.promo.remove", { code: "NEWYEAR" });
+    assert.deepEqual(cart.promotions, []);
+    assert.equal((await secureCall("store.checkout.pay", { expectedTotal: cart.total })).checkout.amount, 257900);
+  });
+
+  await test("PIN codes: exact match, city list, and nothing for unknown PINs", async () => {
+    const exact = await secureCall("store.pincodes", { digits: "400050" });
+    assert.deepEqual(exact.pins, [{ pin: "400050", area: "Bandra West", city: "Mumbai", state: "Maharashtra" }]);
+    const mumbai = await secureCall("store.pincodes", { city: "mumbai", state: "Maharashtra" });
+    assert.ok(mumbai.pins.length > 20 && mumbai.pins.every((p) => p.city === "Mumbai"));
+    assert.deepEqual((await secureCall("store.pincodes", { digits: "999999" })).pins, []);
+    assert.deepEqual((await secureCall("store.pincodes", {})).pins, []);
+  });
+
+  await test("a state outside the list is refused", async () => {
+    await assert.rejects(
+      () => secureCall("store.checkout.prepare", { address: { first_name: "A", address_1: "12 Hill Road", city: "Mumbai", province: "Bombay", postal_code: "400050", phone: "+919876543210" } }),
+      /Choose your state/,
+    );
+  });
+
   let orderId;
   await test("complete returns the order and clears the cart", async () => {
     const r = await secureCall("store.checkout.complete");

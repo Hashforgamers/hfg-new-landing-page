@@ -9,8 +9,11 @@ import { addPaymentInfo, beginCheckout, productItem, purchase, viewCart } from "
 
 const cartItems = (cart) => (cart?.items || []).map((i) => productItem({ id: i.productId, title: i.title }, { variant: i.variantTitle || undefined, price: i.unitPrice, quantity: i.quantity }));
 import { openRazorpay } from "@/lib/razorpay-client";
+import { INDIAN_STATES, matchState } from "@/lib/india-states";
+import { PromoPanel } from "./Offers";
+import PinField from "./PinField";
 import { useAuth, useRequireLogin } from "./PlayShell";
-import { Button, Empty, Eyebrow, Field, Input, Notice, Panel, SecureBadge, Spinner, Title, buttonClass, inr } from "./ui";
+import { Button, Empty, Eyebrow, Field, Input, Notice, Panel, SecureBadge, Select, Spinner, Title, buttonClass, inr } from "./ui";
 
 const EMPTY_ADDRESS = { first_name: "", last_name: "", address_1: "", address_2: "", city: "", province: "", postal_code: "", phone: "" };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -26,13 +29,15 @@ export default function CartCheckout() {
   const [busy, setBusy] = useState("");
   const [flowError, setFlowError] = useState("");
   const [order, setOrder] = useState(null);
+  const [offers, setOffers] = useState([]);
+  const [promoError, setPromoError] = useState("");
 
   const load = useCallback(async () => {
     setError("");
     try {
       const data = await secureCall("store.cart.get");
       setCart(data.cart);
-      if (data.cart?.shippingAddress) setAddress((a) => ({ ...a, ...data.cart.shippingAddress }));
+      if (data.cart?.shippingAddress) setAddress((a) => ({ ...a, ...data.cart.shippingAddress, province: matchState(data.cart.shippingAddress.province) }));
       if (data.cart) {
         track("Cart Viewed", { items: data.cart.items.length });
         if (data.cart.items.length) viewCart(cartItems(data.cart), data.cart.total);
@@ -45,6 +50,19 @@ export default function CartCheckout() {
   useEffect(() => {
     if (ready && user) load();
   }, [ready, user, load]);
+
+  // Live offers for what's in the cart. The cart works without them.
+  const productIds = [...new Set((cart?.items || []).map((i) => i.productId).filter(Boolean))].sort().join(",");
+  useEffect(() => {
+    if (!productIds) return undefined;
+    let stale = false;
+    secureCall("store.offers", { productIds: productIds.split(",") })
+      .then((data) => !stale && setOffers(data.offers))
+      .catch(() => {});
+    return () => {
+      stale = true;
+    };
+  }, [productIds]);
 
   // Order placed: the confirmation renders at the top of a now-short page.
   useEffect(() => {
@@ -67,6 +85,23 @@ export default function CartCheckout() {
       setCart(data.cart);
     } catch (err) {
       setFlowError(err.message);
+    } finally {
+      setBusy("");
+    }
+  }
+
+  // Offers change the price of the items only, so a confirmed address stays confirmed.
+  async function changePromo(op, code, label) {
+    setPromoError("");
+    setFlowError("");
+    setBusy(`promo:${label}`);
+    try {
+      const data = await secureCall(op, { code });
+      setCart(data.cart);
+      return true;
+    } catch (err) {
+      setPromoError(err.message);
+      return false;
     } finally {
       setBusy("");
     }
@@ -107,7 +142,7 @@ export default function CartCheckout() {
     setFlowError("");
     setBusy("pay");
     try {
-      const { checkout } = await secureCall("store.checkout.pay");
+      const { checkout } = await secureCall("store.checkout.pay", { expectedTotal: cart.total });
       track("Razorpay Opened", { amount: checkout.amount / 100, flow: "marketplace" });
       const items = cartItems(cart);
       addPaymentInfo(items, checkout.amount / 100, "razorpay", "marketplace");
@@ -128,6 +163,10 @@ export default function CartCheckout() {
       }
     } catch (err) {
       setFlowError(err.message);
+      if (err.code === "total_changed") {
+        const data = await secureCall("store.cart.get").catch(() => null);
+        if (data) setCart(data.cart);
+      }
     } finally {
       setBusy("");
     }
@@ -226,9 +265,28 @@ export default function CartCheckout() {
               <Field label="Last name"><Input value={address.last_name} onChange={set("last_name")} autoComplete="family-name" /></Field>
               <div className="sm:col-span-2"><Field label="Address"><Input required minLength={4} value={address.address_1} onChange={set("address_1")} autoComplete="address-line1" /></Field></div>
               <div className="sm:col-span-2"><Field label="Landmark / line 2"><Input value={address.address_2} onChange={set("address_2")} autoComplete="address-line2" /></Field></div>
+              <PinField
+                value={address.postal_code}
+                city={address.city}
+                state={address.province}
+                onChange={(postal_code) => {
+                  setPrepared(null);
+                  setAddress((a) => ({ ...a, postal_code }));
+                }}
+                onPlace={(p) => {
+                  setPrepared(null);
+                  setAddress((a) => ({ ...a, postal_code: p.pin, city: p.city, province: p.state }));
+                }}
+              />
               <Field label="City"><Input required value={address.city} onChange={set("city")} autoComplete="address-level2" /></Field>
-              <Field label="State"><Input required value={address.province} onChange={set("province")} autoComplete="address-level1" /></Field>
-              <Field label="PIN code"><Input required inputMode="numeric" pattern="[1-9][0-9]{5}" value={address.postal_code} onChange={set("postal_code")} autoComplete="postal-code" /></Field>
+              <Field label="State">
+                <Select required value={address.province} onChange={set("province")} autoComplete="address-level1">
+                  <option value="">Choose a state</option>
+                  {INDIAN_STATES.map((s) => (
+                    <option key={s} value={s}>{s}</option>
+                  ))}
+                </Select>
+              </Field>
               <Field label="Phone"><Input required inputMode="tel" pattern="\+?[0-9]{8,15}" value={address.phone} onChange={set("phone")} autoComplete="tel" /></Field>
               {!user?.email && (
                 <div className="sm:col-span-2">
@@ -244,7 +302,15 @@ export default function CartCheckout() {
           </Panel>
         </div>
 
-        <div className="lg:sticky lg:top-28 lg:self-start">
+        <div className="space-y-6 lg:sticky lg:top-28 lg:self-start">
+          <PromoPanel
+            promotions={cart.promotions}
+            offers={offers}
+            busy={busy}
+            error={promoError}
+            onApply={(code, label = "apply") => changePromo("store.cart.promo.apply", code, label)}
+            onRemove={(code) => changePromo("store.cart.promo.remove", code, "remove")}
+          />
           <Panel id="order-total">
             <p className="text-xs font-medium uppercase tracking-[0.14em] text-white/45">Order total</p>
             <div className="mt-4 space-y-2 text-sm">
@@ -258,7 +324,7 @@ export default function CartCheckout() {
               <div className="flex justify-between border-t border-white/10 pt-3 text-base font-bold text-white"><span>Total</span><span>{inr(cart.total)}</span></div>
             </div>
             {flowError && <div className="mt-4"><Notice>{flowError}</Notice></div>}
-            <Button className="mt-5 w-full" disabled={!prepared} loading={busy === "pay" || busy === "complete"} onClick={onPay}>
+            <Button className="mt-5 w-full" disabled={!prepared || Boolean(busy)} loading={busy === "pay" || busy === "complete"} onClick={onPay}>
               {busy === "complete" ? "Confirming payment" : `Pay ${inr(cart.total)}`}
             </Button>
             {!prepared && <p className="mt-3 text-center text-xs text-white/50">Add your delivery address to continue.</p>}

@@ -340,13 +340,21 @@ try {
     const fill = async (label, value) => page.getByLabel(label, { exact: true }).fill(value);
     await fill("First name", "Asha");
     await fill("Address", "12 MG Road");
-    await fill("City", "Bengaluru");
-    await fill("State", "Karnataka");
+    await fill("PIN code", "5600");
+    await page.waitForTimeout(700);
+    await shot("cart-pin-list", { full: false });
+    // A known PIN fills in the city and state.
     await fill("PIN code", "560001");
+    await page.waitForTimeout(900);
+    const place = [await page.getByLabel("City", { exact: true }).inputValue(), await page.locator("select[autocomplete='address-level1']").inputValue()];
+    if (place.join() !== "Bengaluru,Karnataka") throw new Error(`PIN lookup filled ${place}`);
     await fill("Phone", "9876543210");
     await click(page.getByRole("button", { name: /Save address and continue/ }));
     await page.waitForTimeout(1200);
     await shot("cart-delivery");
+    await click(page.getByRole("button", { name: "Apply NEWYEAR" }));
+    await page.waitForTimeout(900);
+    await shot("cart-offer-applied");
     await click(page.getByRole("button", { name: /^Pay/ }));
     await page.waitForTimeout(3500);
     await shot("order-placed");

@@ -4,6 +4,9 @@ import { peekJwt } from "@/lib/server/jwt-peek";
 import { clean, v } from "@/lib/server/validate";
 import { hit } from "@/lib/secure/store";
 import { hfgToken } from "@/lib/server/hfg-token";
+import { liveOffers } from "@/lib/offers";
+import { matchState } from "@/lib/india-states";
+import { suggestPins } from "@/lib/server/pincodes";
 
 /*
  * Hash Marketplace (Medusa 2) storefront, following
@@ -92,6 +95,7 @@ async function customerToken(ctx) {
 
 /* -------------------------------------------------------- shaping */
 const https = (u) => typeof u === "string" && u.startsWith("https://");
+const paise = (rupees) => Math.round(Number(rupees) * 100);
 const money = (n) => (Number.isFinite(Number(n)) && Number(n) > 0 ? Number(n) : 0);
 
 /** Card price: the live offer price when Hash computed one, else the list price. */
@@ -122,7 +126,7 @@ export function productCard(p) {
     available: Number(p.available || 0),
     thumbnail: https(p.thumbnail) ? p.thumbnail : https(p.gallery?.[0]?.url) ? p.gallery[0].url : "",
     rating: p.rating_summary ? { average: Number(p.rating_summary.average || 0), count: Number(p.rating_summary.count || 0) } : null,
-    offer: p.offer || p.card_offer || null,
+    offers: liveOffers(p.offers, p.pricing),
     category: category?.name || "",
     categoryId: category?.id || "",
     colors: colors.slice(0, 8),
@@ -130,6 +134,19 @@ export function productCard(p) {
     // For sitemap lastmod; empty when the catalogue row has no timestamps.
     updatedAt: p.updated_at || p.created_at || "",
   };
+}
+
+/** Promotions that really took money off this cart; Medusa's adjustments are the proof. */
+function cartPromotions(cart) {
+  const saved = new Map();
+  for (const item of cart.items || []) {
+    for (const a of item.adjustments || []) {
+      if (a?.code) saved.set(a.code, (saved.get(a.code) || 0) + Number(a.amount || 0));
+    }
+  }
+  return (cart.promotions || [])
+    .filter((p) => p?.code && saved.get(p.code) > 0)
+    .map((p) => ({ code: p.code, automatic: Boolean(p.is_automatic) }));
 }
 
 function cartView(cart) {
@@ -152,6 +169,7 @@ function cartView(cart) {
     shipping: Number(cart.shipping_total || 0),
     tax: Number(cart.tax_total || 0),
     discount: Number(cart.discount_total || 0),
+    promotions: cartPromotions(cart),
     total: Number(cart.total || 0),
     shippingAddress: cart.shipping_address
       ? {
@@ -168,6 +186,15 @@ function cartView(cart) {
     hasShippingMethod: Boolean(cart.shipping_methods?.length),
   };
 }
+
+function fail(status, message, code) {
+  const e = new Error(message);
+  e.status = status;
+  if (code) e.code = code;
+  throw e;
+}
+
+const promoCode = (raw) => v.str(raw, "code", { max: 60 }).toUpperCase().replace(/\s+/g, "-");
 
 function requireCart(ctx) {
   if (!ctx.session.cartId) {
@@ -186,7 +213,7 @@ function parseAddress(raw) {
     address_1: clean(v.str(a.address_1, "address", { min: 4, max: 160 })),
     address_2: clean(v.optStr(a.address_2, "address line 2", { max: 160 })),
     city: clean(v.str(a.city, "city", { max: 60 })),
-    province: clean(v.str(a.province, "state", { max: 60 })),
+    province: matchState(a.province) || fail(400, "Choose your state from the list."),
     postal_code: v.str(a.postal_code, "PIN code", { pattern: /^[1-9][0-9]{5}$/ }),
     country_code: "in",
     phone: v.phone(a.phone),
@@ -361,6 +388,7 @@ function hashDetail(raw, card, categories) {
         options: v.options && typeof v.options === "object" ? v.options : {},
         price: price || card.price,
         mrp,
+        offers: liveOffers(v.offers, v.pricing),
         available: Math.max(0, Number(v.available ?? 0)),
         images: (v.images || []).filter(https),
       };
@@ -530,6 +558,68 @@ export const storeOps = {
     },
   },
 
+  /** Live offers a player can use on these products by typing the code. */
+  "store.offers": {
+    auth: "none",
+    limit: { perIp: 60 },
+    async run(ctx, args) {
+      if (!Array.isArray(args.productIds) || args.productIds.length > 30) fail(400, "productIds is invalid");
+      const wanted = new Set(args.productIds);
+      const byCode = new Map();
+      for (const p of await loadProducts(ctx.requestId)) {
+        if (!wanted.has(p.id)) continue;
+        for (const o of p.offers) if (!o.automatic && !byCode.has(o.code)) byCode.set(o.code, { code: o.code, type: o.type, value: o.value, endsAt: o.endsAt });
+      }
+      return { offers: [...byCode.values()] };
+    },
+  },
+
+  "store.cart.promo.apply": {
+    auth: "user",
+    limit: { perIp: 30, perUser: 20 },
+    async run(ctx, args) {
+      const cartId = requireCart(ctx);
+      const code = promoCode(args.code);
+      let cart;
+      try {
+        const data = await medusa(ctx, `/store/carts/${cartId}/promotions`, { method: "POST", body: { promo_codes: [code] }, auth: true });
+        cart = cartView(data?.cart);
+      } catch (error) {
+        if (error instanceof UpstreamError && error.status === 400) fail(400, `${code} isn't a valid code. Check the spelling and try again.`, "promo_invalid");
+        throw error;
+      }
+      // Medusa answers 200 even when the code doesn't fit the cart (dates, products, used up).
+      if (!cart?.promotions.some((p) => p.code === code)) fail(409, `${code} doesn't apply to the items in your cart.`, "promo_not_applicable");
+      ctx.track("Promo Applied", { code, discount: cart.discount });
+      return { cart };
+    },
+  },
+
+  "store.cart.promo.remove": {
+    auth: "user",
+    limit: { perIp: 30, perUser: 20 },
+    async run(ctx, args) {
+      const cartId = requireCart(ctx);
+      const data = await medusa(ctx, `/store/carts/${cartId}/promotions`, { method: "DELETE", body: { promo_codes: [promoCode(args.code)] }, auth: true });
+      return { cart: cartView(data?.cart) };
+    },
+  },
+
+  /** PIN codes for the address form: matches the digits typed, or lists a city's PINs. */
+  "store.pincodes": {
+    auth: "none",
+    limit: { perIp: 120 },
+    async run(ctx, args) {
+      return {
+        pins: await suggestPins({
+          digits: v.optStr(args.digits, "digits", { max: 6, pattern: /^\d*$/ }),
+          city: v.optStr(args.city, "city", { max: 60 }),
+          state: v.optStr(args.state, "state", { max: 60 }),
+        }),
+      };
+    },
+  },
+
   /** Saves the address, prices delivery and selects it. Returns final totals. */
   "store.checkout.prepare": {
     auth: "user",
@@ -580,14 +670,11 @@ export const storeOps = {
   "store.checkout.pay": {
     auth: "user",
     limit: { perIp: 15, perUser: 10 },
-    async run(ctx) {
+    async run(ctx, args) {
       const cartId = requireCart(ctx);
-      const cart = await loadCart(ctx);
-      if (!cart?.shipping_methods?.length) {
-        const e = new Error("Please confirm your delivery address first.");
-        e.status = 409;
-        throw e;
-      }
+      let cart = await loadCart(ctx);
+      const needAddress = () => cart?.shipping_methods?.length || fail(409, "Please confirm your delivery address first.");
+      needAddress();
       const config = await storeConfig(ctx.requestId);
       const providers = await medusa(ctx, `/store/payment-providers?region_id=${config.region_id}`, { auth: true });
       if (!(providers?.payment_providers || []).some((p) => p.id === "pp_razorpay_razorpay")) {
@@ -595,8 +682,22 @@ export const storeOps = {
         e.status = 503;
         throw e;
       }
-      const collection = await medusa(ctx, "/store/payment-collections", { method: "POST", body: { cart_id: cartId }, auth: true });
-      const pcId = collection?.payment_collection?.id;
+      const getCollection = async () =>
+        (await medusa(ctx, "/store/payment-collections", { method: "POST", body: { cart_id: cartId }, auth: true }))?.payment_collection;
+      let collection = await getCollection();
+      if (paise(collection?.amount) !== paise(cart.total)) {
+        // Adding or removing a code leaves an earlier payment attempt at its old
+        // amount. Saving the cart makes Medusa bring the two back in line.
+        await medusa(ctx, `/store/carts/${cartId}`, { method: "POST", body: {}, auth: true });
+        cart = await loadCart(ctx);
+        needAddress();
+        collection = await getCollection();
+      }
+      if (!(paise(cart.total) > 0)) fail(409, "This order comes to ₹0, which can't be paid online. Please contact Hash support to place it.");
+      if (args.expectedTotal !== undefined && paise(args.expectedTotal) !== paise(cart.total)) {
+        fail(409, "Your total has changed. Check the new total, then pay.", "total_changed");
+      }
+      const pcId = collection?.id;
       const withSession = await medusa(ctx, `/store/payment-collections/${pcId}/payment-sessions`, {
         method: "POST",
         body: { provider_id: "pp_razorpay_razorpay", data: {} },
@@ -609,6 +710,8 @@ export const storeOps = {
         e.status = 502;
         throw e;
       }
+      // Never open Razorpay for a different amount than the total on screen.
+      if (Number(data.amount) !== paise(cart.total)) fail(409, "Your total has changed. Check the new total, then pay.", "total_changed");
       ctx.track("Payment Initiated", { amount: Number(data.amount) / 100, payment_method_selected: "razorpay", flow: "marketplace" });
       return {
         // data.amount is already paise - never multiply again.

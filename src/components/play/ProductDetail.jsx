@@ -7,6 +7,7 @@ import { Check, ChevronLeft, ChevronRight, Link2, Mail, Maximize2, Minus, Plus, 
 import { secureCall } from "@/lib/secure/client";
 import { track } from "@/lib/analytics-client";
 import { addToCart, productItem, viewItem } from "@/lib/commerce";
+import { ProductOffers } from "./Offers";
 import { useAuth, useRequireLogin } from "./PlayShell";
 import { Button, Notice, SecureBadge, cx, inr } from "./ui";
 
@@ -596,6 +597,7 @@ export function ProductView({ product, crumbs = null }) {
 
         <div className="mt-6 border-t border-white/[0.08] pt-6">
           <PriceBlock price={price} mrp={mrp} large />
+          <ProductOffers offers={current?.offers || product.offers} />
         </div>
 
         {options.length > 0 && (
