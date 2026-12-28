@@ -93,6 +93,7 @@ export function createMockBackends() {
     medusaOrders: new Map(),
     passes: [], // owned passes
     nextPassId: 300,
+    mouseOffers: [offerRow("NEWYEAR", 5, 999, NEWYEAR)],
     confirmFailures: [], // [status, body] answers the next confirms give instead of working
     mealFailures: [],
     txns: [],
@@ -422,7 +423,7 @@ export function createMockBackends() {
       return send(200, {
         products: [
           { product_id: "prod_1", vendor_id: "hv_a", vendor_name: "Gear Co", title: "Pro Headset", kind: "product", variant_id: "variant_1", price_inr: 2499, available: 5, thumbnail: "https://res.cloudinary.com/x/h.jpg", pricing: noDiscount(2499), offers: [offerRow("NEWYEAR", 5, 2499, NEWYEAR), offerRow("OLDSALE", 50, 2499, { ends_at: "2020-01-01T00:00:00.000Z" })], ...(process.env.MOCK_RICH ? RICH_HEADSET : {}) },
-          { product_id: "prod_2", vendor_id: "hv_b", vendor_name: "Other Co", title: "Mouse", kind: "product", variant_id: "variant_2", price_inr: 999, available: 2, thumbnail: "", pricing: noDiscount(999), offers: [offerRow("NEWYEAR", 5, 999, NEWYEAR)] },
+          { product_id: "prod_2", vendor_id: "hv_b", vendor_name: "Other Co", title: "Mouse", kind: "product", variant_id: "variant_2", price_inr: 999, available: 2, thumbnail: "", pricing: noDiscount(999), offers: state.mouseOffers },
           ...(process.env.MOCK_RICH ? RICH_PRODUCTS : []),
         ],
         count: process.env.MOCK_RICH ? 2 + RICH_PRODUCTS.length : 2,

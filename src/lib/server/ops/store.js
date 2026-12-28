@@ -242,18 +242,27 @@ async function loadCart(ctx) {
 /* ------------------------------------------------------------- ops */
 /* ------------------------------------------------------- catalogue */
 const catalogCache = new Map();
+const catalogLoads = new Map();
 async function cachedCatalog(key, ttlMs, loader) {
   const entry = catalogCache.get(key);
   if (entry && entry.exp > Date.now()) return entry.value;
-  const value = await loader();
+  // Visitors who arrive together share one request to the backend.
+  if (!catalogLoads.has(key)) catalogLoads.set(key, loader().finally(() => catalogLoads.delete(key)));
+  let value;
+  try {
+    value = await catalogLoads.get(key);
+  } catch (error) {
+    if (!entry) throw error;
+    value = entry.value; // the backend is briefly unavailable: keep the store up
+  }
   catalogCache.set(key, { value, exp: Date.now() + ttlMs });
   if (catalogCache.size > 300) catalogCache.delete(catalogCache.keys().next().value);
   return value;
 }
 
-/** Raw Hash catalogue rows (gallery, specifications, variants), cached. */
+/** Raw Hash catalogue rows (gallery, specifications, variants). Cached briefly: prices, stock and offers come from here. */
 async function loadCatalog(requestId) {
-  return cachedCatalog("catalog", 5 * 60_000, async () => {
+  return cachedCatalog("catalog", 30_000, async () => {
     const ctx = { requestId };
     const all = [];
     for (let offset = 0; offset < 1000; offset += 100) {
@@ -427,40 +436,40 @@ function hashDetail(raw, card, categories) {
 
 export async function loadProduct(productId, requestId) {
   if (!/^prod_[A-Za-z0-9]+$/.test(productId)) return null;
-  return cachedCatalog(`product:${productId}`, 2 * 60_000, async () => {
-    const ctx = { requestId };
-    const catalog = await loadCatalog(requestId);
-    const raw = catalog.find((p) => p.product_id === productId);
-    if (!raw) return null;
-    const card = productCard(raw);
-    if (Array.isArray(raw.variants) && raw.variants.length) return hashDetail(raw, card, await loadSpecDefinitions(requestId));
+  const raw = (await loadCatalog(requestId)).find((p) => p.product_id === productId);
+  if (!raw) return null;
+  const card = productCard(raw);
+  if (Array.isArray(raw.variants) && raw.variants.length) return hashDetail(raw, card, await loadSpecDefinitions(requestId));
 
-    // Older catalogue rows without SKU data: read the Medusa product itself.
+  // Older catalogue rows without SKU data: read the Medusa product itself.
+  // Only its details are cached here; price and offers always come from the card.
+  const p = await cachedCatalog(`product:${productId}`, 2 * 60_000, async () => {
+    const ctx = { requestId };
     const config = await storeConfig(requestId);
     const base = `/store/products/${productId}?region_id=${encodeURIComponent(config.region_id)}`;
     const detail = await medusa(ctx, `${base}&fields=${encodeURIComponent(DETAIL_FIELDS)}`)
       .catch(() => medusa(ctx, base))
       .catch(() => null);
-    const p = detail?.product || {};
-    const images = [...(p.images || []).map((i) => i.url), p.thumbnail, card.thumbnail].filter((u, i, all) => https(u) && all.indexOf(u) === i);
-    const variants = (p.variants || []).map((v) => variantView(v, card)).filter((v) => v.id);
-    const options = (p.options || [])
-      .map((o) => ({ key: o.title, title: o.title, values: [...new Set((o.values || []).map((x) => x.value).filter(Boolean))] }))
-      .filter((o) => o.title && o.values.length > 1);
-    return {
-      ...card,
-      description: p.description || card.description,
-      images: images.slice(0, 12),
-      subtitle: p.subtitle || "",
-      category: card.category || p.categories?.[0]?.name || p.type?.value || "",
-      brand: p.metadata?.brand || "",
-      model: "",
-      handle: p.handle || "",
-      options: variants.length > 1 ? options : [],
-      variants: variants.length > 1 ? variants : [],
-      specs: specRows(p),
-    };
+    return detail?.product || {};
   });
+  const images = [...(p.images || []).map((i) => i.url), p.thumbnail, card.thumbnail].filter((u, i, all) => https(u) && all.indexOf(u) === i);
+  const variants = (p.variants || []).map((v) => variantView(v, card)).filter((v) => v.id);
+  const options = (p.options || [])
+    .map((o) => ({ key: o.title, title: o.title, values: [...new Set((o.values || []).map((x) => x.value).filter(Boolean))] }))
+    .filter((o) => o.title && o.values.length > 1);
+  return {
+    ...card,
+    description: p.description || card.description,
+    images: images.slice(0, 12),
+    subtitle: p.subtitle || "",
+    category: card.category || p.categories?.[0]?.name || p.type?.value || "",
+    brand: p.metadata?.brand || "",
+    model: "",
+    handle: p.handle || "",
+    options: variants.length > 1 ? options : [],
+    variants: variants.length > 1 ? variants : [],
+    specs: specRows(p),
+  };
 }
 
 export const storeOps = {
